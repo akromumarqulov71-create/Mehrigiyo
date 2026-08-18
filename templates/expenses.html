@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Xarajatlar — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Xarajatlar</li>{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0"><i class="fas fa-receipt me-2 text-danger"></i>Xarajatlar</h4>
+    <button class="btn btn-danger" onclick="openAddModal()">
+        <i class="fas fa-plus me-1"></i> Yangi xarajat
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Kategoriya</label>
+                <select class="form-select" id="categoryFilter" onchange="loadExpenses()">
+                    <option value="">Barchasi</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Dan</label>
+                <input type="date" class="form-control" id="dateFrom" onchange="loadExpenses()">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Gacha</label>
+                <input type="date" class="form-control" id="dateTo" onchange="loadExpenses()">
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button class="btn btn-outline-secondary w-100" onclick="resetFilters()">
+                    <i class="fas fa-undo me-1"></i> Tozalash
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Kategoriya</th>
+                        <th>Summa</th>
+                        <th>Tavsif</th>
+                        <th>Sana</th>
+                        <th class="text-center">Amallar</th>
+                    </tr>
+                </thead>
+                <tbody id="expensesBody"></tbody>
+            </table>
+        </div>
+    </div>
+    <div class="card-footer bg-white">
+        <nav><ul class="pagination pagination-sm mb-0 justify-content-center" id="pagination"></ul></nav>
+    </div>
+</div>
+
+<div class="modal fade" id="expenseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="modalTitle">Yangi xarajat</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="expenseForm">
+                    <input type="hidden" id="expenseId" value="">
+                    <div class="mb-3">
+                        <label class="form-label">Kategoriya *</label>
+                        <select class="form-select" id="categorySelect" required></select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Summa (so'm) *</label>
+                        <input type="number" class="form-control" id="amount" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Sana</label>
+                        <input type="date" class="form-control" id="date">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tavsif</label>
+                        <textarea class="form-control" id="description" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor</button>
+                <button type="button" class="btn btn-danger" onclick="saveExpense()">
+                    <i class="fas fa-save me-1"></i> Saqlash
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let categories = [];
+let currentPage = 1;
+
+function loadCategories() {
+    fetch('/api/expenses/categories').then(r => r.json()).then(data => {
+        categories = data.categories;
+        const opts = categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        document.getElementById('categoryFilter').innerHTML = '<option value="">Barchasi</option>' + opts;
+        document.getElementById('categorySelect').innerHTML = opts;
+    });
+}
+
+function loadExpenses(page = 1) {
+    currentPage = page;
+    const cat = document.getElementById('categoryFilter').value;
+    const from = document.getElementById('dateFrom').value;
+    const to = document.getElementById('dateTo').value;
+
+    fetch(`/api/expenses?page=${page}&per_page=20&category_id=${cat}&date_from=${from}&date_to=${to}`)
+        .then(r => r.json())
+        .then(data => {
+            const tbody = document.getElementById('expensesBody');
+            if (!data.expenses.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Xarajatlar topilmadi</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.expenses.map((e, i) => `
+                <tr>
+                    <td>${(page - 1) * 20 + i + 1}</td>
+                    <td><span class="badge bg-light text-dark">${e.category ? escapeHtml(e.category.name) : ''}</span></td>
+                    <td class="fw-bold text-danger">${formatNumber(e.amount)} so'm</td>
+                    <td>${escapeHtml(e.description || '-')}</td>
+                    <td>${e.date || ''}</td>
+                    <td class="text-center">
+                        <button class="btn btn-sm btn-outline-warning" data-expense='${JSON.stringify(e).replace(/'/g, "&#39;")}' onclick="editExpenseFromBtn(this)"><i class="fas fa-edit"></i></button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteExpense(${e.id})"><i class="fas fa-trash"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+
+            let html = '';
+            for (let i = 1; i <= data.pages; i++) {
+                html += `<li class="page-item ${i === page ? 'active' : ''}"><a class="page-link" onclick="loadExpenses(${i})">${i}</a></li>`;
+            }
+            document.getElementById('pagination').innerHTML = html;
+        });
+}
+
+function formatNumber(n) { return parseFloat(n).toLocaleString('uz-UZ'); }
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function editExpenseFromBtn(btn) {
+    editExpense(JSON.parse(btn.dataset.expense));
+}
+
+function openAddModal() {
+    document.getElementById('modalTitle').textContent = 'Yangi xarajat';
+    document.getElementById('expenseForm').reset();
+    document.getElementById('expenseId').value = '';
+    document.getElementById('date').value = new Date().toISOString().slice(0, 10);
+    new bootstrap.Modal(document.getElementById('expenseModal')).show();
+}
+
+function editExpense(e) {
+    document.getElementById('modalTitle').textContent = 'Xarajatni tahrirlash';
+    document.getElementById('expenseId').value = e.id;
+    document.getElementById('categorySelect').value = e.category_id;
+    document.getElementById('amount').value = e.amount;
+    document.getElementById('date').value = e.date;
+    document.getElementById('description').value = e.description;
+    new bootstrap.Modal(document.getElementById('expenseModal')).show();
+}
+
+function saveExpense() {
+    const id = document.getElementById('expenseId').value;
+    const data = {
+        category_id: parseInt(document.getElementById('categorySelect').value),
+        amount: parseFloat(document.getElementById('amount').value),
+        date: document.getElementById('date').value,
+        description: document.getElementById('description').value,
+    };
+
+    fetch(id ? `/api/expenses/${id}` : '/api/expenses', {
+        method: id ? 'PUT' : 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+        body: JSON.stringify(data),
+    }).then(r => r.json()).then(d => {
+        if (d.error) { Swal.fire('Xatolik!', d.error, 'error'); return; }
+        Swal.fire('Tayyor!', d.message, 'success');
+        bootstrap.Modal.getInstance(document.getElementById('expenseModal')).hide();
+        loadExpenses(currentPage);
+    });
+}
+
+function deleteExpense(id) {
+    Swal.fire({title: 'O\'chirilsinmi?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Ha'}).then(r => {
+        if (r.isConfirmed) {
+            fetch(`/api/expenses/${id}`, {method: 'DELETE', headers: {'X-CSRFToken': getCsrfToken()}}).then(r => r.json()).then(d => {
+                Swal.fire('O\'chirildi!', d.message, 'success'); loadExpenses(currentPage);
+            });
+        }
+    });
+}
+
+function resetFilters() {
+    document.getElementById('categoryFilter').value = '';
+    document.getElementById('dateFrom').value = '';
+    document.getElementById('dateTo').value = '';
+    loadExpenses();
+}
+
+loadCategories();
+loadExpenses();
+</script>
+{% endblock %}

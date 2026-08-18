@@ -1,0 +1,388 @@
+{% extends "base.html" %}
+{% block title %}Shifokorlar — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Shifokorlar</li>{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0"><i class="fas fa-user-md me-2 text-primary"></i>Shifokorlar ro'yxati</h4>
+    {% if current_user.role == 'ega' %}
+    <button class="btn btn-primary" onclick="openDoctorModal()">
+        <i class="fas fa-plus me-1"></i>Yangi shifokor
+    </button>
+    {% endif %}
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Bo'lim</label>
+                <select class="form-select" id="filterDepartment" onchange="loadDoctors(1)">
+                    <option value="">Barcha bo'limlar</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Holat</label>
+                <div class="form-check form-switch mt-1">
+                    <input class="form-check-input" type="checkbox" id="filterActiveOnly" onchange="loadDoctors(1)">
+                    <label class="form-check-label" for="filterActiveOnly">Faqat faollar</label>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-semibold">Sahifada</label>
+                <select class="form-select" id="perPageSelect" onchange="loadDoctors(1)">
+                    <option value="12">12 ta</option>
+                    <option value="24" selected>24 ta</option>
+                    <option value="48">48 ta</option>
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row" id="doctorGrid">
+    <div class="col-12 text-center text-muted py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="mt-2">Yuklanmoqda...</p>
+    </div>
+</div>
+
+<nav class="mt-3">
+    <ul class="pagination pagination-sm justify-content-center mb-0" id="pagination"></ul>
+</nav>
+
+<div class="modal fade" id="doctorModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="doctorModalTitle"><i class="fas fa-user-md me-2"></i>Yangi shifokor</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editDoctorId">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Ism <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="docFirstName" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Familiya <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="docLastName" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Mutaxassislik <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="docSpecialization" required list="specList">
+                        <datalist id="specList">
+                            <option value="Terapevt">
+                            <option value="Nevrolog">
+                            <option value="LOR">
+                            <option value="Kardiolog">
+                            <option value="Urolog">
+                            <option value="Ginekolog">
+                            <option value="Pediatr">
+                            <option value="Travmatolog">
+                            <option value="Dermatolog">
+                            <option value="Oftalmolog">
+                            <option value="Stomatolog">
+                            <option value="Endokrinolog">
+                            <option value="Gastroenterolog">
+                            <option value="Pulmonolog">
+                            <option value="Reumatolog">
+                            <option value="Allergolog">
+                            <option value="Psixiatr">
+                            <option value="Laborant">
+                            <option value="Anesteziolog">
+                        </datalist>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Bo'lim <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="docDepartment" required list="deptListDoc">
+                        <datalist id="deptListDoc">
+                            <option value="Umumiy">
+                            <option value="Nevrologiya">
+                            <option value="Otorinolaringologiya">
+                            <option value="Diagnostika">
+                            <option value="Laboratoriya">
+                            <option value="Davolash">
+                            <option value="Fizioterapiya">
+                            <option value="Bolalar">
+                            <option value="Ginekologiya">
+                            <option value="Kardiologiya">
+                            <option value="Urologiya">
+                            <option value="Travmatologiya">
+                            <option value="Dermatologiya">
+                            <option value="Stomatologiya">
+                            <option value="Oftalmologiya">
+                            <option value="Psixiatriya">
+                        </datalist>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Telefon</label>
+                        <input type="tel" class="form-control" id="docPhone" placeholder="+998 XX XXX XX XX">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Konsultatsiya narxi (so'm) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" id="docPrice" min="0" required>
+                    </div>
+                    <div class="col-md-12">
+                        <label class="form-label fw-semibold">Bio / Ma'lumot</label>
+                        <textarea class="form-control" id="docBio" rows="2" placeholder="Qisqacha ma'lumot..."></textarea>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="docActive" checked>
+                            <label class="form-check-label" for="docActive">Faol</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor qilish</button>
+                <button type="button" class="btn btn-primary" onclick="saveDoctor()"><i class="fas fa-save me-1"></i>Saqlash</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="scheduleModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title" id="scheduleModalTitle"><i class="fas fa-calendar me-2"></i>Shifokor jadvali</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="scheduleDoctorId">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Kun</th>
+                                <th>Boshlash</th>
+                                <th>Tugash</th>
+                                <th>Tanaffus boshlash</th>
+                                <th>Tanaffus tugash</th>
+                                <th>Max bemor</th>
+                                <th>Faol</th>
+                            </tr>
+                        </thead>
+                        <tbody id="scheduleBody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor</button>
+                <button type="button" class="btn btn-info text-white" onclick="saveSchedule()"><i class="fas fa-save me-1"></i>Saqlash</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const IS_EGA = {% if current_user.role in ROLE_EGA_ADMIN %}true{% else %}false{% endif %};
+let currentPage = 1;
+let departmentList = [];
+const DAYS_UZ = ['Dushanba','Seshanba','Chorshanba','Payshanba','Juma','Shanba','Yakshanba'];
+
+function apiHeaders() { return { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() }; }
+
+function loadDoctors(page) {
+    page = page || 1;
+    currentPage = page;
+    const dept = document.getElementById('filterDepartment').value;
+    const activeOnly = document.getElementById('filterActiveOnly').checked;
+    const perPage = document.getElementById('perPageSelect').value;
+    let url = `/api/doctors?page=${page}&per_page=${perPage}`;
+    if (dept) url += `&department=${encodeURIComponent(dept)}`;
+    if (activeOnly) url += `&active_only=true`;
+
+    fetch(url, { headers: apiHeaders() })
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(data => { renderDoctors(data.doctors); renderPagination(data.total, data.pages, data.current_page); })
+        .catch(() => { document.getElementById('doctorGrid').innerHTML = '<div class="col-12 text-center text-danger py-5"><i class="fas fa-exclamation-triangle fa-2x mb-2"></i><p>Yuklashda xatolik</p></div>'; });
+}
+
+function renderDoctors(doctors) {
+    const grid = document.getElementById('doctorGrid');
+    if (!doctors || !doctors.length) {
+        grid.innerHTML = '<div class="col-12 text-center text-muted py-5"><i class="fas fa-user-md fa-3x mb-3 d-block"></i><p>Shifokorlar topilmadi</p></div>';
+        return;
+    }
+    grid.innerHTML = doctors.map(d => `
+        <div class="col-md-6 col-lg-4 col-xl-3 mb-4 animate__animated animate__fadeIn">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center d-flex flex-column">
+                    <div class="mx-auto mb-3 rounded-circle bg-primary bg-opacity-10 d-flex align-items-center justify-content-center" style="width:72px;height:72px;">
+                        <i class="fas fa-user-md fa-2x text-primary"></i>
+                    </div>
+                    <h6 class="fw-bold mb-1">${d.first_name} ${d.last_name}</h6>
+                    <small class="text-muted mb-2">${d.specialization || '-'}</small>
+                    <span class="badge bg-light text-dark mb-2"><i class="fas fa-building me-1"></i>${d.department || 'Bo\'limsiz'}</span>
+                    <div class="mb-2">
+                        <span class="fw-semibold text-success">${d.consultation_price ? Number(d.consultation_price).toLocaleString('uz-UZ') + ' so\'m' : '-'}</span>
+                    </div>
+                    <span class="badge ${d.is_active ? 'bg-success' : 'bg-secondary'} mb-3 align-self-center">${d.is_active ? 'Faol' : 'Nofaol'}</span>
+                    <div class="mt-auto">
+                        <div class="btn-group btn-group-sm w-100">
+                            <button class="btn btn-outline-info" onclick="openScheduleModal(${d.id}, '${(d.first_name+' '+d.last_name).replace(/'/g,"\\'")}')" title="Jadval"><i class="fas fa-calendar-alt"></i></button>
+                            ${IS_EGA ? `
+                            <button class="btn btn-outline-warning" onclick="editDoctor(${d.id})" title="Tahrirlash"><i class="fas fa-pen"></i></button>
+                            <button class="btn btn-outline-danger" onclick="deleteDoctor(${d.id})" title="O'chirish"><i class="fas fa-trash"></i></button>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function renderPagination(total, pages, current) {
+    const el = document.getElementById('pagination');
+    if (pages <= 1) { el.innerHTML = ''; return; }
+    let h = '';
+    h += `<li class="page-item${current<=1?' disabled':''}"><a class="page-link" onclick="loadDoctors(${current-1})" style="cursor:pointer">&laquo;</a></li>`;
+    for (let i=1;i<=pages;i++) {
+        if (i===1||i===pages||(i>=current-2&&i<=current+2))
+            h += `<li class="page-item${i===current?' active':''}"><a class="page-link" onclick="loadDoctors(${i})" style="cursor:pointer">${i}</a></li>`;
+        else if (i===current-3||i===current+3)
+            h += '<li class="page-item disabled"><a class="page-link">...</a></li>';
+    }
+    h += `<li class="page-item${current>=pages?' disabled':''}"><a class="page-link" onclick="loadDoctors(${current+1})" style="cursor:pointer">&raquo;</a></li>`;
+    el.innerHTML = h;
+}
+
+function loadDepartments() {
+    fetch('/api/doctors?per_page=999', { headers: apiHeaders() })
+        .then(r => r.json())
+        .then(data => {
+            const depts = new Set();
+            data.doctors.forEach(d => { if (d.department) depts.add(d.department); });
+            departmentList = [...depts].sort();
+            const s = document.getElementById('filterDepartment');
+            const cv = s.value;
+            s.innerHTML = '<option value="">Barcha bo\'limlar</option>' + departmentList.map(d => `<option value="${d}"${d===cv?' selected':''}>${d}</option>`).join('');
+        });
+}
+
+function openDoctorModal() {
+    document.getElementById('doctorModalTitle').innerHTML = '<i class="fas fa-user-md me-2"></i>Yangi shifokor';
+    document.getElementById('editDoctorId').value = '';
+    document.getElementById('docFirstName').value = '';
+    document.getElementById('docLastName').value = '';
+    document.getElementById('docSpecialization').value = '';
+    document.getElementById('docDepartment').value = '';
+    document.getElementById('docPhone').value = '';
+    document.getElementById('docBio').value = '';
+    document.getElementById('docPrice').value = '';
+    document.getElementById('docActive').checked = true;
+    new bootstrap.Modal(document.getElementById('doctorModal')).show();
+}
+
+function editDoctor(id) {
+    fetch(`/api/doctors/${id}`, { headers: apiHeaders() })
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(d => {
+            document.getElementById('doctorModalTitle').innerHTML = '<i class="fas fa-user-md me-2"></i>Shifokorni tahrirlash';
+            document.getElementById('editDoctorId').value = d.id;
+            document.getElementById('docFirstName').value = d.first_name || '';
+            document.getElementById('docLastName').value = d.last_name || '';
+            document.getElementById('docSpecialization').value = d.specialization || '';
+            document.getElementById('docDepartment').value = d.department || '';
+            document.getElementById('docPhone').value = d.phone || '';
+            document.getElementById('docBio').value = d.bio || '';
+            document.getElementById('docPrice').value = d.consultation_price || '';
+            document.getElementById('docActive').checked = d.is_active;
+            new bootstrap.Modal(document.getElementById('doctorModal')).show();
+        })
+        .catch(() => Swal.fire('Xatolik!', "Ma'lumot olishda xatolik", 'error'));
+}
+
+function saveDoctor() {
+    const id = document.getElementById('editDoctorId').value;
+    const fn = document.getElementById('docFirstName').value.trim();
+    const ln = document.getElementById('docLastName').value.trim();
+    const sp = document.getElementById('docSpecialization').value.trim();
+    const pr = document.getElementById('docPrice').value;
+    if (!fn || !ln || !sp || !pr) { Swal.fire('Diqqat!', "Ism, familiya, mutaxassislik va narx majburiy", 'warning'); return; }
+
+    const payload = {
+        first_name: fn, last_name: ln, specialization: sp,
+        department: document.getElementById('docDepartment').value.trim(),
+        phone: document.getElementById('docPhone').value.trim(),
+        bio: document.getElementById('docBio').value.trim(),
+        consultation_price: Number(pr),
+        is_active: document.getElementById('docActive').checked
+    };
+
+    fetch(id ? `/api/doctors/${id}` : '/api/doctors', {
+        method: id ? 'PUT' : 'POST',
+        headers: apiHeaders(),
+        body: JSON.stringify(payload)
+    }).then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+    .then(({ ok, data }) => {
+        if (!ok) throw new Error(data.error || 'Xatolik');
+        bootstrap.Modal.getInstance(document.getElementById('doctorModal')).hide();
+        Swal.fire('Muvaffaqiyatli!', id ? "Shifokor yangilandi" : "Shifokor qo'shildi", 'success');
+        loadDoctors(currentPage); loadDepartments();
+    }).catch(err => Swal.fire('Xatolik!', err.message, 'error'));
+}
+
+function deleteDoctor(id) {
+    Swal.fire({ title: "Shifokorni o'chirasizmi?", text: "Bu amal qaytarib bo'lmaydi", icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: "Ha, o'chirish", cancelButtonText: 'Yo\'q' })
+    .then(r => { if (!r.isConfirmed) return;
+        fetch(`/api/doctors/${id}`, { method: 'DELETE', headers: apiHeaders() })
+        .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+        .then(({ ok, data }) => { if (!ok) throw new Error(data.error || 'Xatolik'); Swal.fire("O'chirildi!", "Shifokor o'chirildi", 'success'); loadDoctors(currentPage); loadDepartments(); })
+        .catch(err => Swal.fire('Xatolik!', err.message, 'error'));
+    });
+}
+
+function openScheduleModal(doctorId, doctorName) {
+    document.getElementById('scheduleModalTitle').innerHTML = `<i class="fas fa-calendar me-2"></i>Jadval — ${doctorName}`;
+    document.getElementById('scheduleDoctorId').value = doctorId;
+    fetch(`/api/doctors/${doctorId}/schedules`, { headers: apiHeaders() })
+        .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+        .then(data => {
+            const sm = {}; data.schedules.forEach(s => { sm[s.day_of_week] = s; });
+            document.getElementById('scheduleBody').innerHTML = DAYS_UZ.map((day, i) => {
+                const s = sm[i] || {};
+                return `<tr>
+                    <td><strong>${day}</strong></td>
+                    <td><input type="time" class="form-control form-control-sm sched-start" data-day="${i}" value="${s.start_time||'09:00'}"></td>
+                    <td><input type="time" class="form-control form-control-sm sched-end" data-day="${i}" value="${s.end_time||'17:00'}"></td>
+                    <td><input type="time" class="form-control form-control-sm sched-break-start" data-day="${i}" value="${s.break_start||''}"></td>
+                    <td><input type="time" class="form-control form-control-sm sched-break-end" data-day="${i}" value="${s.break_end||''}"></td>
+                    <td><input type="number" class="form-control form-control-sm sched-max" data-day="${i}" value="${s.max_patients||20}" min="1"></td>
+                    <td class="text-center"><input type="checkbox" class="form-check-input sched-active" data-day="${i}" ${s.is_active!==false?'checked':''}></td>
+                </tr>`;
+            }).join('');
+            new bootstrap.Modal(document.getElementById('scheduleModal')).show();
+        }).catch(() => Swal.fire('Xatolik!', "Jadvalni olishda xatolik", 'error'));
+}
+
+function saveSchedule() {
+    const doctorId = document.getElementById('scheduleDoctorId').value;
+    const schedules = [];
+    document.querySelectorAll('#scheduleBody tr').forEach(row => {
+        schedules.push({
+            day_of_week: parseInt(row.querySelector('.sched-start').dataset.day),
+            start_time: row.querySelector('.sched-start').value,
+            end_time: row.querySelector('.sched-end').value,
+            break_start: row.querySelector('.sched-break-start').value || null,
+            break_end: row.querySelector('.sched-break-end').value || null,
+            max_patients: parseInt(row.querySelector('.sched-max').value) || 20,
+            is_active: row.querySelector('.sched-active').checked
+        });
+    });
+    fetch(`/api/doctors/${doctorId}/schedules`, { method: 'POST', headers: apiHeaders(), body: JSON.stringify({ schedules }) })
+    .then(r => r.json().then(d => ({ ok: r.ok, data: d })))
+    .then(({ ok, data }) => { if (!ok) throw new Error(data.error||'Xatolik'); bootstrap.Modal.getInstance(document.getElementById('scheduleModal')).hide(); Swal.fire('Muvaffaqiyatli!', 'Jadval saqlandi', 'success'); })
+    .catch(err => Swal.fire('Xatolik!', err.message, 'error'));
+}
+
+document.addEventListener('DOMContentLoaded', function() { loadDepartments(); loadDoctors(1); });
+</script>
+{% endblock %}

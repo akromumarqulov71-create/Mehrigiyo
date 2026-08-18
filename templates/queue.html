@@ -1,0 +1,481 @@
+{% extends "base.html" %}
+{% load mehrigiyo_tags %}
+
+{% block title %}Navbat — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Navbat</li>{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-list-ol me-2"></i>Navbat boshqaruvi</h2>
+        <div>
+            <a href="/queue/monitor" target="_blank" class="btn btn-outline-info me-2">
+                <i class="fas fa-tv me-1"></i>Monitor
+            </a>
+            {% if current_user.role in ROLE_BASIC %}
+            <button class="btn btn-primary" onclick="openCreateModal()">
+                <i class="fas fa-plus me-1"></i>Yangi navbat
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-start border-4 border-warning shadow-sm">
+                <div class="card-body text-center">
+                    <h3 class="mb-0" id="statWaiting">0</h3>
+                    <small class="text-muted">Kutmoqda</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-start border-4 border-info shadow-sm">
+                <div class="card-body text-center">
+                    <h3 class="mb-0" id="statInside">0</h3>
+                    <small class="text-muted">Ichkarida</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-start border-4 border-success shadow-sm">
+                <div class="card-body text-center">
+                    <h3 class="mb-0" id="statDone">0</h3>
+                    <small class="text-muted">Tugallangan</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-start border-4 border-danger shadow-sm">
+                <div class="card-body text-center">
+                    <h3 class="mb-0" id="statCancelled">0</h3>
+                    <small class="text-muted">Bekor qilingan</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Shifokor</label>
+                    <select id="filterDoctor" class="form-select" onchange="loadQueues()">
+                        <option value="">Barchasi</option>
+                        {% for doc in doctors %}
+                        <option value="{{ doc.id }}">{{ doc.first_name }} {{ doc.last_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Holat</label>
+                    <select id="filterStatus" class="form-select" onchange="loadQueues()">
+                        <option value="">Barchasi</option>
+                        <option value="kutmoqda">Kutmoqda</option>
+                        <option value="ichkarida">Ichkarida</option>
+                        <option value="tugallangan">Tugallangan</option>
+                        <option value="bekor_qilingan">Bekor qilingan</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Sana</label>
+                    <input type="date" id="filterDate" class="form-control" onchange="loadQueues()">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button class="btn btn-outline-secondary w-100" onclick="resetFilters()">
+                        <i class="fas fa-rotate me-1"></i>Qayta tiklash
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover align-middle" id="queueTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Navbat</th>
+                        <th>Bemor</th>
+                        <th>Telefon</th>
+                        <th>Shifokor</th>
+                        <th>Xizmat</th>
+                        <th>Holat</th>
+                        <th>To'lov</th>
+                        <th>Yaratilgan</th>
+                        <th>Amallar</th>
+                    </tr>
+                </thead>
+                <tbody id="queueBody">
+                    <tr><td colspan="10" class="text-center text-muted py-4">Yuklanmoqda...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="queueModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="queueModalTitle">Yangi navbat</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Bemor qidirish (ID / Ism / Telefon)</label>
+                    <input type="text" id="patientSearch" class="form-control" placeholder="Qidirish..." oninput="searchPatients()">
+                    <div id="patientResults" class="list-group mt-1" style="display:none; max-height:200px; overflow-y:auto;"></div>
+                    <input type="hidden" id="selectedPatientId">
+                    <div id="selectedPatientInfo" class="mt-2" style="display:none;">
+                        <span class="badge bg-success" id="selectedPatientText"></span>
+                        <button type="button" class="btn btn-sm btn-outline-danger ms-2" onclick="clearPatientSelection()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Shifokor</label>
+                        <select id="queueDoctor" class="form-select">
+                            <option value="">Tanlang...</option>
+                            {% for doc in doctors %}
+                            <option value="{{ doc.id }}">{{ doc.first_name }} {{ doc.last_name }} — {{ doc.specialization }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Xizmat</label>
+                        <select id="queueService" class="form-select">
+                            <option value="">Tanlang...</option>
+                            {% for svc in services %}
+                            <option value="{{ svc.id }}">{{ svc.name }} — {{ svc.price|currency }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor qilish</button>
+                <button type="button" class="btn btn-primary" onclick="createQueue()">
+                    <i class="fas fa-save me-1"></i>Saqlash
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="quickPayModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-credit-card me-2"></i>Tezkor to'lov</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="qpQueueId">
+                <input type="hidden" id="qpPatientId">
+                <div class="mb-2"><strong>Bemor:</strong> <span id="qpPatientName"></span></div>
+                <div class="mb-3"><strong>Xizmat:</strong> <span id="qpServiceName"></span> — <span id="qpServicePrice" class="text-success fw-bold"></span></div>
+                <div class="mb-3">
+                    <label class="form-label">Summa (so'm) *</label>
+                    <input type="number" class="form-control" id="qpAmount" min="0" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">To'lov usuli *</label>
+                    <select class="form-select" id="qpMethod">
+                        <option value="naqd">Naqd</option>
+                        <option value="uzcard">UzCard</option>
+                        <option value="humo">Humo</option>
+                        <option value="click">Click</option>
+                        <option value="payme">Payme</option>
+                        <option value="bank">Bank o'tkazmasi</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor</button>
+                <button type="button" class="btn btn-success" onclick="submitQuickPay()"><i class="fas fa-check me-1"></i>To'lash</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const STATUS_MAP = {
+    kutmoqda: { label: 'Kutmoqda', class: 'bg-warning text-dark' },
+    ichkarida: { label: 'Ichkarida', class: 'bg-info text-white' },
+    tugallangan: { label: 'Tugallangan', class: 'bg-success' },
+    bekor_qilingan: { label: 'Bekor qilingan', class: 'bg-danger' }
+};
+
+const PAYMENT_MAP = {
+    tolangan: { label: "To'langan", class: 'bg-success' },
+    tolanmagan: { label: "To'lanmagan", class: 'bg-warning text-dark' },
+    qaytarildi: { label: 'Qaytarildi', class: 'bg-danger' }
+};
+
+const IS_EGA = {% if current_user.role in ROLE_QUEUE_MANAGER %}true{% else %}false{% endif %};
+
+function apiHeaders() {
+    return { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() };
+}
+
+function formatNum(n) { return new Intl.NumberFormat('uz-UZ').format(n || 0) + " so'm"; }
+
+function resetFilters() {
+    document.getElementById('filterDoctor').value = '';
+    document.getElementById('filterStatus').value = '';
+    document.getElementById('filterDate').value = new Date().toISOString().split('T')[0];
+    loadQueues();
+}
+
+async function loadQueues() {
+    const params = new URLSearchParams();
+    const doctor = document.getElementById('filterDoctor').value;
+    const status = document.getElementById('filterStatus').value;
+    const date = document.getElementById('filterDate').value;
+    if (doctor) params.append('doctor_id', doctor);
+    if (status) params.append('status', status);
+    if (date) params.append('date', date);
+
+    const tbody = document.getElementById('queueBody');
+    try {
+        const res = await fetch(`/api/queue?${params.toString()}`, { headers: apiHeaders() });
+        if (!res.ok) throw new Error('Xatolik');
+        const data = await res.json();
+        const queues = data.queues || [];
+
+        let wait=0, inside=0, done=0, canc=0;
+        queues.forEach(q => {
+            if(q.status==='kutmoqda') wait++;
+            else if(q.status==='ichkarida') inside++;
+            else if(q.status==='tugallangan') done++;
+            else if(q.status==='bekor_qilingan') canc++;
+        });
+        document.getElementById('statWaiting').textContent = wait;
+        document.getElementById('statInside').textContent = inside;
+        document.getElementById('statDone').textContent = done;
+        document.getElementById('statCancelled').textContent = canc;
+
+        if (!queues.length) {
+            tbody.innerHTML = '<tr><td colspan="10" class="text-center text-muted py-4">Navbatlar topilmadi</td></tr>';
+            return;
+        }
+        tbody.innerHTML = queues.map((q, i) => {
+            const pname = q.patient ? (q.patient.first_name + ' ' + q.patient.last_name) : '-';
+            const pphone = q.patient && q.patient.phone ? q.patient.phone : '—';
+            const dname = q.doctor ? (q.doctor.first_name + ' ' + q.doctor.last_name) : '-';
+            const sname = q.service ? q.service.name : '-';
+            const sc = q.service ? formatNum(q.service.price) : '';
+            const created = q.created_at ? new Date(q.created_at).toLocaleTimeString('uz-UZ', {hour:'2-digit',minute:'2-digit'}) : '';
+            return `<tr>
+                <td>${i+1}</td>
+                <td><strong class="text-primary">${q.queue_number || '-'}</strong></td>
+                <td>
+                    <strong>${esc(pname)}</strong>
+                    ${q.patient ? '<br><small class="text-muted">' + esc(q.patient.patient_id || '') + '</small>' : ''}
+                </td>
+                <td><small>${esc(pphone)}</small></td>
+                <td>${esc(dname)}</td>
+                <td>${esc(sname)}<br><small class="text-muted">${sc}</small></td>
+                <td><span class="badge ${STATUS_MAP[q.status]?.class||'bg-secondary'}">${STATUS_MAP[q.status]?.label||q.status}</span></td>
+                <td><span class="badge ${PAYMENT_MAP[q.payment_status]?.class||'bg-secondary'}">${PAYMENT_MAP[q.payment_status]?.label||q.payment_status||'-'}</span></td>
+                <td><small>${created}</small></td>
+                <td>${renderActions(q)}</td>
+            </tr>`;
+        }).join('');
+    } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="10" class="text-center text-danger py-4">Xatolik yuz berdi</td></tr>';
+    }
+}
+
+function renderActions(q) {
+    let btns = [];
+    if (q.status === 'kutmoqda') {
+        btns.push(`<button class="btn btn-sm btn-info" onclick="callPatient(${q.id})" title="Chaqirish"><i class="fas fa-bell"></i></button>`);
+        if (IS_EGA) btns.push(`<button class="btn btn-sm btn-outline-danger" onclick="cancelQueue(${q.id})" title="Bekor qilish"><i class="fas fa-times"></i></button>`);
+    }
+    if (q.status === 'ichkarida') {
+        btns.push(`<button class="btn btn-sm btn-success" onclick="finishPatient(${q.id})" title="Tugatish"><i class="fas fa-check"></i></button>`);
+    }
+    if (q.payment_status === 'tolanmagan' && IS_EGA) {
+        btns.push(`<button class="btn btn-sm btn-outline-success" onclick="openQuickPay(${q.id}, ${q.patient_id}, '${esc((q.patient? q.patient.first_name+' '+q.patient.last_name:'')).replace(/'/g,"\\'")}', '${esc(q.service?q.service.name:'').replace(/'/g,"\\'")}', ${q.service?q.service.price:0})" title="To'lov qilish"><i class="fas fa-credit-card"></i></button>`);
+    }
+    if (q.status !== 'tugallangan' && q.status !== 'bekor_qilingan' && IS_EGA && !btns.find(b => b.includes('cancelQueue'))) {
+        btns.push(`<button class="btn btn-sm btn-outline-danger" onclick="cancelQueue(${q.id})" title="Bekor qilish"><i class="fas fa-times"></i></button>`);
+    }
+    return `<div class="btn-group btn-group-sm">${btns.join('')}</div>`;
+}
+
+function esc(s) {
+    if (!s) return '';
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+}
+
+function openCreateModal() {
+    document.getElementById('queueModalTitle').textContent = 'Yangi navbat';
+    document.getElementById('patientSearch').value = '';
+    document.getElementById('selectedPatientId').value = '';
+    document.getElementById('selectedPatientInfo').style.display = 'none';
+    document.getElementById('patientResults').style.display = 'none';
+    document.getElementById('queueDoctor').value = '';
+    document.getElementById('queueService').value = '';
+    new bootstrap.Modal(document.getElementById('queueModal')).show();
+}
+
+let searchTimeout = null;
+
+async function searchPatients() {
+    const q = document.getElementById('patientSearch').value.trim();
+    const resultsDiv = document.getElementById('patientResults');
+    if (q.length < 2) { resultsDiv.style.display = 'none'; return; }
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(async () => {
+        try {
+            const res = await fetch(`/api/patients?search=${encodeURIComponent(q)}&per_page=10`, { headers: apiHeaders() });
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            const patients = data.patients || [];
+            if (!patients.length) {
+                resultsDiv.innerHTML = '<div class="list-group-item text-muted">Topilmadi</div>';
+            } else {
+                resultsDiv.innerHTML = patients.map(p => `
+                    <button type="button" class="list-group-item list-group-item-action" onclick="selectPatient(${p.id}, '${esc(p.first_name+' '+p.last_name).replace(/'/g,"\\'")}', '${esc(p.phone||'').replace(/'/g,"\\'")}', '${esc(p.patient_id||'').replace(/'/g,"\\'")}')">
+                        <strong>${esc(p.first_name)} ${esc(p.last_name)}</strong> <small class="text-muted">${esc(p.phone||'')} | ${esc(p.patient_id||'')}</small>
+                    </button>
+                `).join('');
+            }
+            resultsDiv.style.display = 'block';
+        } catch (err) {
+            resultsDiv.style.display = 'none';
+        }
+    }, 300);
+}
+
+function selectPatient(id, name, phone, pid) {
+    document.getElementById('selectedPatientId').value = id;
+    document.getElementById('selectedPatientText').textContent = `${name} (${phone || pid})`;
+    document.getElementById('selectedPatientInfo').style.display = 'inline';
+    document.getElementById('patientSearch').value = '';
+    document.getElementById('patientResults').style.display = 'none';
+}
+
+function clearPatientSelection() {
+    document.getElementById('selectedPatientId').value = '';
+    document.getElementById('selectedPatientInfo').style.display = 'none';
+}
+
+async function createQueue() {
+    const patientId = document.getElementById('selectedPatientId').value;
+    const doctorId = document.getElementById('queueDoctor').value;
+    const serviceId = document.getElementById('queueService').value;
+
+    if (!patientId || !doctorId || !serviceId) {
+        Swal.fire('Diqqat!', "Barcha maydonlarni to'ldiring", 'warning');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/queue', {
+            method: 'POST',
+            headers: apiHeaders(),
+            body: JSON.stringify({
+                patient_id: parseInt(patientId),
+                doctor_id: parseInt(doctorId),
+                service_id: parseInt(serviceId)
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Xatolik');
+        bootstrap.Modal.getInstance(document.getElementById('queueModal')).hide();
+        Swal.fire('Muvaffaqiyatli!', `Navbat #${data.queue.queue_number} yaratildi`, 'success');
+        loadQueues();
+    } catch (err) {
+        Swal.fire('Xatolik!', err.message, 'error');
+    }
+}
+
+async function callPatient(id) {
+    const { isConfirmed } = await Swal.fire({ title: 'Bemorni chaqirasizmi?', icon: 'question', showCancelButton: true, confirmButtonColor: '#0dcaf0', confirmButtonText: 'Ha, chaqirish', cancelButtonText: "Yo'q" });
+    if (!isConfirmed) return;
+    try {
+        const res = await fetch(`/api/queue/${id}/call`, { method: 'POST', headers: apiHeaders() });
+        if (!res.ok) throw new Error((await res.json()).error || 'Xatolik');
+        Swal.fire('Tayyor!', 'Bemor chaqirildi', 'success');
+        loadQueues();
+    } catch (err) { Swal.fire('Xatolik!', err.message, 'error'); }
+}
+
+async function finishPatient(id) {
+    const { isConfirmed } = await Swal.fire({ title: 'Navbatni tugallashtirasizmi?', icon: 'question', showCancelButton: true, confirmButtonColor: '#198754', confirmButtonText: 'Ha, tugallash', cancelButtonText: "Yo'q" });
+    if (!isConfirmed) return;
+    try {
+        const res = await fetch(`/api/queue/${id}/finish`, { method: 'POST', headers: apiHeaders() });
+        if (!res.ok) throw new Error((await res.json()).error || 'Xatolik');
+        Swal.fire('Tugallandi!', 'Navbat yakunlandi', 'success');
+        loadQueues();
+    } catch (err) { Swal.fire('Xatolik!', err.message, 'error'); }
+}
+
+async function cancelQueue(id) {
+    const { isConfirmed } = await Swal.fire({ title: 'Navbatni bekor qilasizmi?', text: "Bu amal qaytarib bo'lmaydi", icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Ha, bekor qilish', cancelButtonText: "Yo'q" });
+    if (!isConfirmed) return;
+    try {
+        const res = await fetch(`/api/queue/${id}/cancel`, { method: 'POST', headers: apiHeaders() });
+        if (!res.ok) throw new Error((await res.json()).error || 'Xatolik');
+        Swal.fire('Bekor qilindi!', 'Navbat bekor qilindi', 'success');
+        loadQueues();
+    } catch (err) { Swal.fire('Xatolik!', err.message, 'error'); }
+}
+
+function openQuickPay(queueId, patientId, patientName, serviceName, servicePrice) {
+    document.getElementById('qpQueueId').value = queueId;
+    document.getElementById('qpPatientId').value = patientId;
+    document.getElementById('qpPatientName').textContent = patientName;
+    document.getElementById('qpServiceName').textContent = serviceName;
+    document.getElementById('qpServicePrice').textContent = formatNum(servicePrice);
+    document.getElementById('qpAmount').value = servicePrice || '';
+    document.getElementById('qpMethod').value = 'naqd';
+    new bootstrap.Modal(document.getElementById('quickPayModal')).show();
+}
+
+async function submitQuickPay() {
+    const patientId = document.getElementById('qpPatientId').value;
+    const queueId = document.getElementById('qpQueueId').value;
+    const amount = parseFloat(document.getElementById('qpAmount').value);
+    const method = document.getElementById('qpMethod').value;
+
+    if (!amount || amount <= 0) { Swal.fire('Diqqat', 'Summani kiriting', 'warning'); return; }
+
+    try {
+        const res = await fetch('/api/payments', {
+            method: 'POST',
+            headers: apiHeaders(),
+            body: JSON.stringify({
+                patient_id: parseInt(patientId),
+                queue_id: queueId ? parseInt(queueId) : null,
+                amount: amount,
+                payment_method: method,
+                description: 'Navbat orqali to\'lov'
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Xatolik');
+        bootstrap.Modal.getInstance(document.getElementById('quickPayModal')).hide();
+        Swal.fire("To'lov qabul qilindi!", `Kvitansiya: ${data.receipt_number}`, 'success');
+        loadQueues();
+    } catch (err) { Swal.fire('Xatolik!', err.message, 'error'); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('filterDate').value = new Date().toISOString().split('T')[0];
+    loadQueues();
+});
+</script>
+{% endblock %}

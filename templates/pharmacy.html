@@ -1,0 +1,808 @@
+{% extends "base.html" %}
+
+{% block title %}Dorixona — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Dorixona</li>{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0"><i class="fas fa-pills me-2"></i>Ombor / Dorixona</h2>
+        <button class="btn btn-success" onclick="openNewMedicineModal()">
+            <i class="fas fa-plus me-1"></i>Yangi dori
+        </button>
+    </div>
+
+    <div class="alert alert-warning d-none" id="lowStockBanner">
+        <div class="d-flex justify-content-between align-items-center">
+            <span>
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                <strong>Ogohlantirish!</strong>
+                <span id="lowStockCount">0</span> ta dori omborda kam qoldi!
+            </span>
+            <button class="btn btn-sm btn-outline-warning" onclick="toggleLowStock()">
+                <i class="fas fa-eye me-1"></i>Ko'rish
+            </button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Qidirish</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" class="form-control" id="searchInput"
+                               placeholder="Dori nomi, ishlab chiqaruvchi..." oninput="debounceSearch()">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Kategoriya</label>
+                    <select class="form-select" id="categoryFilter" onchange="loadMedicines(1)">
+                        <option value="">Barcha kategoriyalar</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check form-switch mt-2">
+                        <input class="form-check-input" type="checkbox" id="lowStockToggle" onchange="loadMedicines(1)">
+                        <label class="form-check-label" for="lowStockToggle">Kam qolganlar</label>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-outline-secondary w-100" onclick="resetFilters()">
+                        <i class="fas fa-undo me-1"></i>Tozalash
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-tags me-2"></i>Kategoriyalar boshqaruvi</h5>
+            <button class="btn btn-sm btn-success" onclick="openCategoryModal()">
+                <i class="fas fa-plus me-1"></i>Yangi kategoriya
+            </button>
+        </div>
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-2 mb-3" id="categoryTags">
+                <span class="text-muted">Yuklanmoqda...</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="medicinesTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:50px;">#</th>
+                            <th>Dori nomi</th>
+                            <th>Ishlab chiqaruvchi</th>
+                            <th>Seriya</th>
+                            <th>Muddati</th>
+                            <th class="text-center">Miqdori</th>
+                            <th class="text-end">Sotib olish narxi</th>
+                            <th class="text-end">Sotish narxi</th>
+                            <th>Kategoriya</th>
+                            <th class="text-center">Holat</th>
+                            <th style="width:100px;" class="text-center">Amallar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="medicinesBody">
+                        <tr>
+                            <td colspan="11" class="text-center text-muted py-5">
+                                <i class="fas fa-spinner fa-spin fa-2x mb-2 d-block"></i>Yuklanmoqda...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center px-3 py-3 border-top" id="paginationWrapper">
+                <small class="text-muted" id="paginationInfo"></small>
+                <nav id="paginationNav"></nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="medicineModal" tabindex="-1" aria-labelledby="medicineModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="medicineModalLabel">
+                    <i class="fas fa-pills me-2"></i><span id="medicineModalTitle">Yangi dori</span>
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Yopish"></button>
+            </div>
+            <form id="medicineForm" onsubmit="submitMedicine(event)" novalidate>
+                <input type="hidden" id="medicine_id">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="med_name" class="form-label">Dori nomi <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="med_name" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="med_manufacturer" class="form-label">Ishlab chiqaruvchi <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="med_manufacturer" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="med_series" class="form-label">Seriya raqami</label>
+                            <input type="text" class="form-control" id="med_series">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="med_expiry_date" class="form-label">Yaroqlilik muddati <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="med_expiry_date" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="med_quantity" class="form-label">Miqdori <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="med_quantity" min="0" step="1" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="med_unit" class="form-label">Birlik <span class="text-danger">*</span></label>
+                            <select class="form-select" id="med_unit" required>
+                                <option value="dona">Dona</option>
+                                <option value="quti">Quti</option>
+                                <option value="flakon">Flakon</option>
+                                <option value="tup">Tup</option>
+                                <option value="litr">Litr</option>
+                                <option value="gramm">Gramm</option>
+                                <option value="paket">Paket</option>
+                                <option value="butulka">Butulka</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="med_category" class="form-label">Kategoriya</label>
+                            <select class="form-select" id="med_category">
+                                <option value="">Tanlanmagan</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="med_purchase_price" class="form-label">Sotib olish narxi (so'm) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="med_purchase_price" min="0" step="1" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="med_selling_price" class="form-label">Sotish narxi (so'm) <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control" id="med_selling_price" min="0" step="1" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="med_min_quantity" class="form-label">Min. miqdor (ogohlantirish)</label>
+                            <input type="number" class="form-control" id="med_min_quantity" min="0" value="10">
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-check form-switch mt-4 pt-2">
+                                <input class="form-check-input" type="checkbox" id="med_is_active" checked>
+                                <label class="form-check-label" for="med_is_active">Faol</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>Bekor qilish
+                    </button>
+                    <button type="submit" class="btn btn-success" id="submitMedicineBtn">
+                        <i class="fas fa-save me-1"></i>Saqlash
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="categoryModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title" id="catModalTitle"><i class="fas fa-tag me-2"></i>Yangi kategoriya</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="catEditId">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Nomi <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="catName" placeholder="Kategoriya nomi" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Tavsifi</label>
+                    <textarea class="form-control" id="catDescription" rows="2" placeholder="Qisqacha tavsif..."></textarea>
+                </div>
+                <div id="catMedicineSection" class="border-top pt-3" style="display:none;">
+                    <h6 class="fw-bold text-success mb-2"><i class="fas fa-pills me-1"></i>Shu kategoriyaga dori qo'shish</h6>
+                    <div class="row g-2">
+                        <div class="col-md-5">
+                            <input type="text" class="form-control form-control-sm" id="catMedName" placeholder="Dori nomi">
+                        </div>
+                        <div class="col-md-3">
+                            <input type="number" class="form-control form-control-sm" id="catMedQty" placeholder="Miqdor" min="0" value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-sm btn-success w-100" onclick="addMedicineToCategory()">
+                                <i class="fas fa-plus me-1"></i>Qo'shish
+                            </button>
+                        </div>
+                    </div>
+                    <div id="catMedList" class="mt-2" style="max-height:150px; overflow-y:auto;"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor</button>
+                <button type="button" class="btn btn-info text-white" id="btnSaveCategory" onclick="saveCategory()">
+                    <i class="fas fa-save me-1"></i>Saqlash
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    let currentPage = 1;
+    let perPage = 15;
+    let searchTimeout = null;
+
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat('uz-UZ').format(amount || 0) + ' so\'m';
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '-';
+        return new Date(dateStr).toLocaleDateString('uz-UZ', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    }
+
+    function isExpired(dateStr) {
+        if (!dateStr) return false;
+        return new Date(dateStr) < new Date();
+    }
+
+    function isExpiringSoon(dateStr) {
+        if (!dateStr) return false;
+        const d = new Date(dateStr);
+        const now = new Date();
+        const diff = (d - now) / (1000 * 60 * 60 * 24);
+        return diff > 0 && diff <= 90;
+    }
+
+    function debounceSearch() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(function () { loadMedicines(1); }, 350);
+    }
+
+    window.toggleLowStock = function () {
+        document.getElementById('lowStockToggle').checked = !document.getElementById('lowStockToggle').checked;
+        loadMedicines(1);
+    };
+
+    window.resetFilters = function () {
+        document.getElementById('searchInput').value = '';
+        document.getElementById('categoryFilter').value = '';
+        document.getElementById('lowStockToggle').checked = false;
+        loadMedicines(1);
+    };
+
+    async function loadLowStockCount() {
+        try {
+            const resp = await fetch('/api/pharmacy/low-stock', {
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await resp.json();
+            const count = data.count || 0;
+            const banner = document.getElementById('lowStockBanner');
+            document.getElementById('lowStockCount').textContent = count;
+            if (count > 0) {
+                banner.classList.remove('d-none');
+            } else {
+                banner.classList.add('d-none');
+            }
+        } catch (e) {
+            console.error('Low stock error:', e);
+        }
+    }
+
+    async function loadCategories() {
+        try {
+            const resp = await fetch('/api/pharmacy/categories', {
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await resp.json();
+            const cats = data.categories || [];
+
+            const tags = document.getElementById('categoryTags');
+            const filter = document.getElementById('categoryFilter');
+            const medCat = document.getElementById('med_category');
+
+            const filterVal = filter.value;
+            const medCatVal = medCat.value;
+
+            tags.innerHTML = '';
+            filter.innerHTML = '<option value="">Barcha kategoriyalar</option>';
+            medCat.innerHTML = '<option value="">Tanlanmagan</option>';
+
+            cats.forEach(function (c) {
+                tags.innerHTML +=
+                    '<span class="badge bg-info text-dark fs-6 d-inline-flex align-items-center">' +
+                        '<i class="fas fa-tag me-1"></i>' + escapeHtml(c.name) +
+                        (c.description ? ' <small class="ms-1 text-muted">(' + escapeHtml(c.description) + ')</small>' : '') +
+                        '<button class="btn btn-sm ms-2 p-0 text-white" style="background:none;border:none;" ' +
+                            'onclick="editCategory(' + c.id + ', \'' + escapeHtml(c.name).replace(/'/g, "\\'") + '\', \'' + escapeHtml(c.description || '').replace(/'/g, "\\'") + '\')" title="Tahrirlash">' +
+                            '<i class="fas fa-pen"></i>' +
+                        '</button>' +
+                        '<button class="btn btn-sm ms-1 p-0 text-white" style="background:none;border:none;" ' +
+                            'onclick="deleteCategory(' + c.id + ')" title="O\'chirish">' +
+                            '<i class="fas fa-times-circle"></i>' +
+                        '</button>' +
+                    '</span>';
+                filter.innerHTML += '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>';
+                medCat.innerHTML += '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>';
+            });
+
+            filter.value = filterVal;
+            medCat.value = medCatVal;
+        } catch (e) {
+            console.error('Categories error:', e);
+        }
+    }
+
+    window.openCategoryModal = function () {
+        document.getElementById('catEditId').value = '';
+        document.getElementById('catName').value = '';
+        document.getElementById('catDescription').value = '';
+        document.getElementById('catModalTitle').innerHTML = '<i class="fas fa-tag me-2"></i>Yangi kategoriya';
+        document.getElementById('catMedicineSection').style.display = 'none';
+        document.getElementById('catMedList').innerHTML = '';
+        new bootstrap.Modal(document.getElementById('categoryModal')).show();
+    };
+
+    window.editCategory = function (id, name, desc) {
+        document.getElementById('catEditId').value = id;
+        document.getElementById('catName').value = name;
+        document.getElementById('catDescription').value = desc;
+        document.getElementById('catModalTitle').innerHTML = '<i class="fas fa-tag me-2"></i>Kategoriyani tahrirlash';
+        document.getElementById('catMedicineSection').style.display = 'block';
+        document.getElementById('catMedList').innerHTML = '<small class="text-muted"><i class="fas fa-spinner fa-spin me-1"></i>Yuklanmoqda...</small>';
+        new bootstrap.Modal(document.getElementById('categoryModal')).show();
+        loadCategoryMedicines(id);
+    };
+
+    async function loadCategoryMedicines(catId) {
+        try {
+            const resp = await fetch('/api/pharmacy/categories/' + catId + '/medicines', {
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await resp.json();
+            const list = document.getElementById('catMedList');
+            const meds = data.medicines || [];
+            if (!meds.length) {
+                list.innerHTML = '<small class="text-muted">Bu kategoriyada dorilar yo\'q</small>';
+                return;
+            }
+            list.innerHTML = meds.map(function (m) {
+                return '<div class="d-flex justify-content-between align-items-center border-bottom py-1">' +
+                    '<span><i class="fas fa-pills me-1 text-success"></i>' + escapeHtml(m.name) + '</span>' +
+                    '<span class="badge bg-secondary">' + (m.quantity || 0) + ' ' + escapeHtml(m.unit || '') + '</span>' +
+                '</div>';
+            }).join('');
+        } catch (e) {
+            document.getElementById('catMedList').innerHTML = '<small class="text-danger">Yuklashda xatolik</small>';
+        }
+    }
+
+    window.addMedicineToCategory = async function () {
+        const catId = document.getElementById('catEditId').value;
+        const name = document.getElementById('catMedName').value.trim();
+        const qty = parseInt(document.getElementById('catMedQty').value, 10) || 0;
+        if (!name) { Swal.fire('Diqqat', 'Dori nomini kiriting', 'warning'); return; }
+        try {
+            const resp = await fetch('/api/pharmacy', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                body: JSON.stringify({ name: name, category_id: parseInt(catId), quantity: qty })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                document.getElementById('catMedName').value = '';
+                document.getElementById('catMedQty').value = '0';
+                Swal.fire({ icon: 'success', title: 'Qo\'shildi!', timer: 1000, showConfirmButton: false });
+                loadCategoryMedicines(catId);
+                loadMedicines(currentPage);
+            } else {
+                Swal.fire('Xatolik', data.error || 'Qo\'shib bo\'lmadi', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Xatolik', 'Server xatoligi', 'error');
+        }
+    };
+
+    window.saveCategory = async function () {
+        const id = document.getElementById('catEditId').value;
+        const name = document.getElementById('catName').value.trim();
+        const description = document.getElementById('catDescription').value.trim();
+        if (!name) { Swal.fire('Diqqat', 'Kategoriya nomini kiriting', 'warning'); return; }
+
+        try {
+            const url = id ? '/api/pharmacy/categories/' + id : '/api/pharmacy/categories';
+            const method = id ? 'PUT' : 'POST';
+            const resp = await fetch(url, {
+                method: method,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                body: JSON.stringify({ name: name, description: description })
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('categoryModal')).hide();
+                Swal.fire({ icon: 'success', title: 'Saqlandi!', timer: 1200, showConfirmButton: false });
+                loadCategories();
+            } else {
+                Swal.fire('Xatolik', data.error || 'Saqlashda xatolik', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Xatolik', 'Server xatoligi', 'error');
+        }
+    };
+
+    window.deleteCategory = async function (id) {
+        const result = await Swal.fire({
+            title: 'Kategoriyani o\'chirmoqchimisiz?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Ha, o\'chirish',
+            cancelButtonText: 'Yo\'q'
+        });
+        if (!result.isConfirmed) return;
+        try {
+            const resp = await fetch('/api/pharmacy/categories/' + id, {
+                method: 'DELETE',
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            if (resp.ok) {
+                Swal.fire({ icon: 'success', title: 'O\'chirildi!', text: 'Kategoriya o\'chirildi', timer: 1500, showConfirmButton: false });
+                loadCategories();
+            } else {
+                const d = await resp.json();
+                Swal.fire('Xatolik', d.error || 'O\'chirib bo\'lmadi', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Xatolik', 'Server xatoligi', 'error');
+        }
+    };
+
+    window.loadMedicines = function (page) {
+        if (page !== undefined) currentPage = page;
+        _fetchMedicines();
+    };
+
+    async function _fetchMedicines() {
+        const search = document.getElementById('searchInput').value.trim();
+        const categoryId = document.getElementById('categoryFilter').value;
+        const lowStock = document.getElementById('lowStockToggle').checked;
+
+        const params = new URLSearchParams();
+        params.set('page', currentPage);
+        params.set('per_page', perPage);
+        if (search) params.set('search', search);
+        if (categoryId) params.set('category_id', categoryId);
+        if (lowStock) params.set('low_stock', 'true');
+
+        try {
+            const resp = await fetch('/api/pharmacy?' + params.toString(), {
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await resp.json();
+            const meds = data.medicines || [];
+            const total = data.total || 0;
+            const pages = data.pages || 1;
+            const curPage = data.current_page || 1;
+            currentPage = curPage;
+
+            renderTable(meds);
+            renderPagination(curPage, pages, total);
+        } catch (e) {
+            console.error('Load medicines error:', e);
+            document.getElementById('medicinesBody').innerHTML =
+                '<tr><td colspan="11" class="text-center text-danger py-4">' +
+                '<i class="fas fa-exclamation-triangle me-2"></i>Dorilarni yuklashda xatolik</td></tr>';
+        }
+    }
+
+    function renderTable(meds) {
+        const tbody = document.getElementById('medicinesBody');
+        if (!meds.length) {
+            tbody.innerHTML =
+                '<tr><td colspan="11" class="text-center text-muted py-5">' +
+                '<i class="fas fa-box-open fa-2x mb-2 d-block"></i>Dorilar topilmadi</td></tr>';
+            return;
+        }
+
+        let html = '';
+        meds.forEach(function (m, idx) {
+            const low = m.is_low || (m.quantity <= (m.min_quantity || 0));
+            const expired = isExpired(m.expiry_date);
+            const expiringSoon = isExpiringSoon(m.expiry_date);
+
+            const rowClass = expired ? 'table-secondary' : (low ? 'table-danger' : '');
+
+            let expiryHtml = '-';
+            if (m.expiry_date) {
+                const cls = expired ? 'text-danger fw-bold' : (expiringSoon ? 'text-warning fw-bold' : '');
+                expiryHtml = '<span class="' + cls + '">' + formatDate(m.expiry_date) + '</span>';
+                if (expired) {
+                    expiryHtml += '<br><small class="badge bg-danger">Muddati tugagan</small>';
+                } else if (expiringSoon) {
+                    expiryHtml += '<br><small class="badge bg-warning text-dark">Muddasi yaqin</small>';
+                }
+            }
+
+            let qtyHtml = '<span>' + (m.quantity || 0) + '</span> <small class="text-muted">' + escapeHtml(m.unit || '') + '</small>';
+            if (low) {
+                qtyHtml = '<span class="badge bg-danger">' + (m.quantity || 0) + '</span> <small class="text-muted">' + escapeHtml(m.unit || '') + '</small>' +
+                           '<br><small class="text-danger"><i class="fas fa-exclamation-triangle"></i> Kam</small>';
+            }
+
+            const catName = (m.category && m.category.name) ? m.category.name : '-';
+
+            let statusHtml = '<span class="badge bg-success">Yetarli</span>';
+            if (expired) {
+                statusHtml = '<span class="badge bg-danger">Tugagan</span>';
+            } else if (low) {
+                statusHtml = '<span class="badge bg-danger">Kam</span>';
+            } else if (expiringSoon) {
+                statusHtml = '<span class="badge bg-warning text-dark">Yaqin</span>';
+            }
+
+            html +=
+                '<tr class="' + rowClass + '">' +
+                    '<td>' + ((currentPage - 1) * perPage + idx + 1) + '</td>' +
+                    '<td><strong>' + escapeHtml(m.name || '') + '</strong></td>' +
+                    '<td>' + escapeHtml(m.manufacturer || '-') + '</td>' +
+                    '<td><small>' + escapeHtml(m.series || '-') + '</small></td>' +
+                    '<td>' + expiryHtml + '</td>' +
+                    '<td class="text-center">' + qtyHtml + '</td>' +
+                    '<td class="text-end"><small>' + formatCurrency(m.purchase_price) + '</small></td>' +
+                    '<td class="text-end"><small>' + formatCurrency(m.selling_price) + '</small></td>' +
+                    '<td><span class="badge bg-secondary">' + escapeHtml(catName) + '</span></td>' +
+                    '<td class="text-center">' + statusHtml + '</td>' +
+                    '<td class="text-center">' +
+                        '<div class="btn-group btn-group-sm">' +
+                            '<button class="btn btn-outline-primary" onclick="editMedicine(' + m.id + ')" title="Tahrirlash">' +
+                                '<i class="fas fa-pen"></i>' +
+                            '</button>' +
+                            '<button class="btn btn-outline-danger" onclick="deleteMedicine(' + m.id + ')" title="O\'chirish">' +
+                                '<i class="fas fa-trash"></i>' +
+                            '</button>' +
+                        '</div>' +
+                    '</td>' +
+                '</tr>';
+        });
+        tbody.innerHTML = html;
+    }
+
+    function renderPagination(page, totalPages, total) {
+        const info = document.getElementById('paginationInfo');
+        const nav = document.getElementById('paginationNav');
+
+        if (total === 0) {
+            info.textContent = '';
+            nav.innerHTML = '';
+            return;
+        }
+
+        const start = (page - 1) * perPage + 1;
+        const end = Math.min(page * perPage, total);
+        info.textContent = start + '-' + end + ' / ' + total + ' ta dori';
+
+        if (totalPages <= 1) {
+            nav.innerHTML = '';
+            return;
+        }
+
+        let html = '<ul class="pagination pagination-sm mb-0">';
+
+        html += '<li class="page-item' + (page <= 1 ? ' disabled' : '') + '">' +
+                '<a class="page-link" href="#" onclick="loadMedicines(' + (page - 1) + ');return false;">' +
+                '<i class="fas fa-chevron-left"></i></a></li>';
+
+        const range = 2;
+        let startPage = Math.max(1, page - range);
+        let endPage = Math.min(totalPages, page + range);
+
+        if (startPage > 1) {
+            html += '<li class="page-item"><a class="page-link" href="#" onclick="loadMedicines(1);return false;">1</a></li>';
+            if (startPage > 2) html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            html += '<li class="page-item' + (i === page ? ' active' : '') + '">' +
+                    '<a class="page-link" href="#" onclick="loadMedicines(' + i + ');return false;">' + i + '</a></li>';
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) html += '<li class="page-item disabled"><span class="page-link">...</span></li>';
+            html += '<li class="page-item"><a class="page-link" href="#" onclick="loadMedicines(' + totalPages + ');return false;">' + totalPages + '</a></li>';
+        }
+
+        html += '<li class="page-item' + (page >= totalPages ? ' disabled' : '') + '">' +
+                '<a class="page-link" href="#" onclick="loadMedicines(' + (page + 1) + ');return false;">' +
+                '<i class="fas fa-chevron-right"></i></a></li>';
+
+        html += '</ul>';
+        nav.innerHTML = html;
+    }
+
+    window.openNewMedicineModal = function () {
+        document.getElementById('medicineForm').reset();
+        document.getElementById('medicine_id').value = '';
+        document.getElementById('medicineModalTitle').textContent = 'Yangi dori';
+        document.getElementById('med_is_active').checked = true;
+        document.getElementById('med_min_quantity').value = '10';
+        loadCategoriesInModal();
+        new bootstrap.Modal(document.getElementById('medicineModal')).show();
+    };
+
+    window.editMedicine = async function (id) {
+        try {
+            const resp = await fetch('/api/pharmacy/' + id, {
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await resp.json();
+            const m = data.medicine || data;
+            if (!m || !m.id) {
+                Swal.fire('Xatolik', 'Ma\'lumot topilmadi', 'error');
+                return;
+            }
+
+            document.getElementById('medicine_id').value = m.id;
+            document.getElementById('med_name').value = m.name || '';
+            document.getElementById('med_manufacturer').value = m.manufacturer || '';
+            document.getElementById('med_series').value = m.series || '';
+            document.getElementById('med_expiry_date').value = m.expiry_date ? m.expiry_date.split('T')[0] : '';
+            document.getElementById('med_quantity').value = m.quantity || '';
+            document.getElementById('med_unit').value = m.unit || 'dona';
+            document.getElementById('med_purchase_price').value = m.purchase_price || '';
+            document.getElementById('med_selling_price').value = m.selling_price || '';
+            document.getElementById('med_min_quantity').value = m.min_quantity || 10;
+            document.getElementById('med_is_active').checked = m.is_active !== false;
+            document.getElementById('medicineModalTitle').textContent = 'Dorini tahrirlash';
+
+            await loadCategoriesInModal();
+            if (m.category_id) {
+                document.getElementById('med_category').value = m.category_id;
+            }
+
+            new bootstrap.Modal(document.getElementById('medicineModal')).show();
+        } catch (e) {
+            Swal.fire('Xatolik', 'Ma\'lumotlarni olishda xatolik', 'error');
+        }
+    };
+
+    async function loadCategoriesInModal() {
+        try {
+            const resp = await fetch('/api/pharmacy/categories', {
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await resp.json();
+            const sel = document.getElementById('med_category');
+            const current = sel.value;
+            sel.innerHTML = '<option value="">Tanlanmagan</option>';
+            (data.categories || []).forEach(function (c) {
+                sel.innerHTML += '<option value="' + c.id + '">' + escapeHtml(c.name) + '</option>';
+            });
+            sel.value = current;
+        } catch (e) {
+            console.error('Modal categories error:', e);
+        }
+    }
+
+    window.submitMedicine = async function (event) {
+        event.preventDefault();
+        const id = document.getElementById('medicine_id').value;
+        const isEdit = id !== '';
+
+        const btn = document.getElementById('submitMedicineBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Yuklanmoqda...';
+
+        const payload = {
+            name: document.getElementById('med_name').value.trim(),
+            manufacturer: document.getElementById('med_manufacturer').value.trim(),
+            series: document.getElementById('med_series').value.trim(),
+            expiry_date: document.getElementById('med_expiry_date').value,
+            quantity: parseInt(document.getElementById('med_quantity').value, 10),
+            unit: document.getElementById('med_unit').value,
+            purchase_price: parseFloat(document.getElementById('med_purchase_price').value),
+            selling_price: parseFloat(document.getElementById('med_selling_price').value),
+            min_quantity: parseInt(document.getElementById('med_min_quantity').value, 10) || 0,
+            category_id: document.getElementById('med_category').value || null
+        };
+
+        if (isEdit) {
+            payload.is_active = document.getElementById('med_is_active').checked;
+        }
+
+        try {
+            const url = isEdit ? '/api/pharmacy/' + id : '/api/pharmacy';
+            const method = isEdit ? 'PUT' : 'POST';
+
+            const resp = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await resp.json();
+            if (resp.ok) {
+                bootstrap.Modal.getInstance(document.getElementById('medicineModal')).hide();
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Muvaffaqiyatli!',
+                    text: isEdit ? 'Dori yangilandi' : 'Dori qo\'shildi',
+                    timer: 1500,
+                    showConfirmButton: false
+                });
+                loadMedicines(currentPage);
+                loadLowStockCount();
+            } else {
+                Swal.fire('Xatolik', data.error || 'Xatolik yuz berdi', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Xatolik', 'Server bilan bog\'lanishda xatolik', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-save me-1"></i>Saqlash';
+        }
+    };
+
+    window.deleteMedicine = async function (id) {
+        const result = await Swal.fire({
+            title: 'Dorini o\'chirmoqchimisiz?',
+            text: 'Bu amal ortga qaytarib bo\'lmaydi',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ha, o\'chirish',
+            cancelButtonText: 'Yo\'q'
+        });
+        if (!result.isConfirmed) return;
+
+        try {
+            const resp = await fetch('/api/pharmacy/' + id, {
+                method: 'DELETE',
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await resp.json();
+            if (resp.ok) {
+                Swal.fire({ icon: 'success', title: 'O\'chirildi!', text: 'Dori o\'chirildi', timer: 1500, showConfirmButton: false });
+                loadMedicines(currentPage);
+                loadLowStockCount();
+            } else {
+                Swal.fire('Xatolik', data.error || 'O\'chirib bo\'lmadi', 'error');
+            }
+        } catch (e) {
+            Swal.fire('Xatolik', 'Server xatoligi', 'error');
+        }
+    };
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        const div = document.createElement('div');
+        div.appendChild(document.createTextNode(str));
+        return div.innerHTML;
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        loadMedicines(1);
+        loadCategories();
+        loadLowStockCount();
+    });
+})();
+</script>
+{% endblock %}

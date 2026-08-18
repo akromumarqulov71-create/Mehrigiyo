@@ -1,0 +1,326 @@
+{% extends "base.html" %}
+
+{% block title %}Hisobotlar — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Hisobotlar</li>{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h4 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Hisobotlar</h4>
+        <button class="btn btn-success" id="btnSendToEga" onclick="sendReportToEga()" style="display:none;">
+            <i class="fas fa-paper-plane me-1"></i>Egaga yuborish
+        </button>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-primary text-white">
+                    <h6 class="mb-0"><i class="fas fa-calendar-day me-2"></i>Kunlik hisobot</h6>
+                </div>
+                <div class="card-body">
+                    <div class="input-group mb-3">
+                        <span class="input-group-text"><i class="fas fa-calendar"></i></span>
+                        <input type="date" id="dailyDate" class="form-control">
+                        <button class="btn btn-primary" onclick="loadDailyReport()">
+                            <i class="fas fa-search me-1"></i>Hisobot olish
+                        </button>
+                    </div>
+                    <div id="dailyResults" style="display:none;">
+                        <div class="row g-2 mb-3">
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-users text-primary mb-1"></i>
+                                    <small class="text-muted d-block">Bemorlar soni</small>
+                                    <strong id="dPatients">0</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-check-circle text-success mb-1"></i>
+                                    <small class="text-muted d-block">Qabul qilingan</small>
+                                    <strong id="dAdmitted">0</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-times-circle text-danger mb-1"></i>
+                                    <small class="text-muted d-block">Bekor qilingan</small>
+                                    <strong id="dCancelled">0</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-clock text-warning mb-1"></i>
+                                    <small class="text-muted d-block">Kutmoqda</small>
+                                    <strong id="dWaiting">0</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-money-bill-wave text-success mb-1"></i>
+                                    <small class="text-muted d-block">Naqd</small>
+                                    <strong id="dNaqd">0 so'm</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-credit-card text-primary mb-1"></i>
+                                    <small class="text-muted d-block">Karta</small>
+                                    <strong id="dKarta">0 so'm</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-mobile-alt text-info mb-1"></i>
+                                    <small class="text-muted d-block">Click/Payme</small>
+                                    <strong id="dClick">0 so'm</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-coins text-warning mb-1"></i>
+                                    <small class="text-muted d-block">Umumiy daromad</small>
+                                    <strong id="dTotalIncome">0 so'm</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-undo text-secondary mb-1"></i>
+                                    <small class="text-muted d-block">Qaytarilgan</small>
+                                    <strong id="dRefunds">0 so'm</strong>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-0 bg-white mt-3">
+                            <div class="card-header bg-light py-2">
+                                <h6 class="mb-0 fw-bold"><i class="fas fa-user-md me-2 text-primary"></i>Shifokorlar bo'yicha</h6>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover table-sm mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Shifokor</th>
+                                                <th class="text-center">Jami</th>
+                                                <th class="text-center">Tugallangan</th>
+                                                <th class="text-center">Kutmoqda</th>
+                                                <th class="text-center">Bekor</th>
+                                                <th class="text-end">Daromad</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="doctorTableBody">
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-success text-white">
+                    <h6 class="mb-0"><i class="fas fa-chart-line me-2"></i>Davriy hisobot</h6>
+                </div>
+                <div class="card-body">
+                    <div class="input-group mb-3">
+                        <span class="input-group-text"><i class="fas fa-list"></i></span>
+                        <select id="periodType" class="form-select">
+                            <option value="week">Haftalik</option>
+                            <option value="month">Oylik</option>
+                            <option value="year">Yillik</option>
+                        </select>
+                        <button class="btn btn-success" onclick="loadPeriodReport()">
+                            <i class="fas fa-search me-1"></i>Hisobot olish
+                        </button>
+                    </div>
+                    <div id="periodResults" style="display:none;">
+                        <div class="row g-2">
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-coins text-warning mb-1"></i>
+                                    <small class="text-muted d-block">Umumiy daromad</small>
+                                    <strong id="pTotalIncome">0 so'm</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-receipt text-danger mb-1"></i>
+                                    <small class="text-muted d-block">Umumiy xarajat</small>
+                                    <strong id="pTotalExpense">0 so'm</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-hand-holding-usd text-success mb-1"></i>
+                                    <small class="text-muted d-block">Sof foyda</small>
+                                    <strong id="pNetProfit">0 so'm</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-users text-primary mb-1"></i>
+                                    <small class="text-muted d-block">Bemorlar soni</small>
+                                    <strong id="pPatients">0</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-star text-info mb-1"></i>
+                                    <small class="text-muted d-block">Eng ko'p xizmat</small>
+                                    <strong id="pTopService">—</strong>
+                                </div>
+                            </div>
+                            <div class="col-4">
+                                <div class="card border-0 bg-light text-center p-2">
+                                    <i class="fas fa-user-md text-secondary mb-1"></i>
+                                    <small class="text-muted d-block">Eng faol shifokor</small>
+                                    <strong id="pTopDoctor">—</strong>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentReportDate = '';
+
+function formatSum(val) {
+    return Number(val || 0).toLocaleString('uz-UZ') + ' so\'m';
+}
+
+function showError(msg) {
+    Swal.fire('Xatolik', msg, 'error');
+}
+
+async function loadDailyReport() {
+    const dateVal = document.getElementById('dailyDate').value;
+    if (!dateVal) {
+        Swal.fire('Ogohlantirish', 'Sana tanlang', 'warning');
+        return;
+    }
+    currentReportDate = dateVal;
+    try {
+        const res = await fetch('/api/reports/daily?date=' + dateVal, {
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        if (!res.ok) {
+            const err = await res.json();
+            showError(err.message || 'Xatolik yuz berdi');
+            return;
+        }
+        const d = await res.json();
+        document.getElementById('dPatients').textContent = d.total_patients || 0;
+        document.getElementById('dAdmitted').textContent = d.admitted || 0;
+        document.getElementById('dCancelled').textContent = d.cancelled || 0;
+        document.getElementById('dWaiting').textContent = d.waiting || 0;
+        document.getElementById('dNaqd').textContent = formatSum(d.naqd);
+        document.getElementById('dKarta').textContent = formatSum(d.karta);
+        document.getElementById('dClick').textContent = formatSum(d.click);
+        document.getElementById('dTotalIncome').textContent = formatSum(d.total_income);
+        document.getElementById('dRefunds').textContent = formatSum(d.refunds);
+
+        const tbody = document.getElementById('doctorTableBody');
+        tbody.innerHTML = '';
+        if (d.doctors && d.doctors.length > 0) {
+            d.doctors.forEach(function(doc) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="fw-semibold">${doc.name}</td>
+                    <td class="text-center"><span class="badge bg-primary">${doc.total}</span></td>
+                    <td class="text-center"><span class="badge bg-success">${doc.completed}</span></td>
+                    <td class="text-center"><span class="badge bg-warning text-dark">${doc.waiting}</span></td>
+                    <td class="text-center"><span class="badge bg-danger">${doc.cancelled}</span></td>
+                    <td class="text-end">${formatSum(doc.income)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } else {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Bu kunda qabul yo\'q</td></tr>';
+        }
+
+        document.getElementById('dailyResults').style.display = '';
+        document.getElementById('btnSendToEga').style.display = '';
+    } catch (e) {
+        showError('Server bilan bog\'lanishda xatolik');
+    }
+}
+
+async function loadPeriodReport() {
+    const period = document.getElementById('periodType').value;
+    try {
+        const res = await fetch('/api/reports/period?period=' + period, {
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        if (!res.ok) {
+            const err = await res.json();
+            showError(err.message || 'Xatolik yuz berdi');
+            return;
+        }
+        const d = await res.json();
+        document.getElementById('pTotalIncome').textContent = formatSum(d.total_income);
+        document.getElementById('pTotalExpense').textContent = formatSum(d.total_expense);
+        document.getElementById('pNetProfit').textContent = formatSum(d.net_profit);
+        document.getElementById('pPatients').textContent = d.total_patients || 0;
+        const svc = d.most_service;
+        document.getElementById('pTopService').textContent = svc && svc.name ? svc.name + ' (' + svc.count + ')' : '—';
+        const doc = d.most_doctor;
+        document.getElementById('pTopDoctor').textContent = doc && doc.name ? doc.name + ' (' + doc.count + ')' : '—';
+        document.getElementById('periodResults').style.display = '';
+    } catch (e) {
+        showError('Server bilan bog\'lanishda xatolik');
+    }
+}
+
+async function sendReportToEga() {
+    if (!currentReportDate) {
+        Swal.fire('Ogohlantirish', 'Avval hisobotni yuklang', 'warning');
+        return;
+    }
+    const { value: confirm } = await Swal.fire({
+        title: 'Hisobotni egaga yuborishmi?',
+        text: currentReportDate + ' kunlik hisobot yuboriladi',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#198754',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Ha, yuborish',
+        cancelButtonText: 'Yo\'q'
+    });
+    if (!confirm) return;
+
+    try {
+        const res = await fetch('/api/reports/send-to-ega', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify({ date: currentReportDate })
+        });
+        const data = await res.json();
+        if (data.success) {
+            Swal.fire('Tayyor!', data.message || 'Hisobot yuborildi', 'success');
+        } else {
+            Swal.fire('Xatolik', data.error || 'Yuborib bo\'lmadi', 'error');
+        }
+    } catch (e) {
+        Swal.fire('Xatolik', 'Server bilan bog\'lanishda xatolik', 'error');
+    }
+}
+
+(function initDates() {
+    document.getElementById('dailyDate').value = new Date().toISOString().split('T')[0];
+})();
+</script>
+{% endblock %}

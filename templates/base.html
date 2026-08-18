@@ -1,0 +1,352 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{% block title %}Mehrigiyo Denov{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+    <link href="{% static 'css/style.css' %}" rel="stylesheet">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="{% if system_settings.dark_mode %}dark-mode{% endif %}">
+    {% if current_user %}
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            {% if branding.logo %}
+            <img src="/uploads/{{ branding.logo }}" alt="Logo" class="sidebar-logo">
+            {% else %}
+            <div class="sidebar-logo-icon"><i class="fas fa-hospital-alt"></i></div>
+            {% endif %}
+            <span class="sidebar-brand-text">{{ branding.clinic_name|default:'Mehrigiyo' }}</span>
+        </div>
+
+        <nav class="sidebar-nav">
+            <ul class="nav flex-column">
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="/">
+                        <i class="fas fa-home"></i><span>Bosh sahifa</span>
+                    </a>
+                </li>
+
+                {% if current_user.role in ROLE_BASIC %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'patients_page' %}active{% endif %}" href="/patients">
+                        <i class="fas fa-user-injured"></i><span>Bemorlar</span>
+                    </a>
+                </li>
+                {% endif %}
+
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'queue_page' %}active{% endif %}" href="/queue">
+                        <i class="fas fa-list-ol"></i><span>Navbat</span>
+                    </a>
+                </li>
+
+                {% if current_user.role in ROLE_DOCTOR %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'doctors_page' %}active{% endif %}" href="/doctors">
+                        <i class="fas fa-user-md"></i><span>Shifokorlar</span>
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if current_user.role in ROLE_BASIC %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'payments_page' %}active{% endif %}" href="/payments">
+                        <i class="fas fa-credit-card"></i><span>To'lovlar</span>
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if current_user.role in ROLE_LAB %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'pharmacy_page' %}active{% endif %}" href="/pharmacy">
+                        <i class="fas fa-pills"></i><span>Dorixona</span>
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if current_user.role in ROLE_LAB %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'lab_page' %}active{% endif %}" href="/lab">
+                        <i class="fas fa-flask"></i><span>Laboratoriya</span>
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if current_user.role in ROLE_REPORTS %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name == 'services_page' %}active{% endif %}" href="/services">
+                        <i class="fas fa-concierge-bell"></i><span>Xizmatlar</span>
+                    </a>
+                </li>
+                {% endif %}
+
+                {% if current_user.role in ROLE_REPORTS %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name in ROLE_REPORTS_PAGES %}active{% endif %}" href="#reportsSubmenu" data-bs-toggle="collapse">
+                        <i class="fas fa-chart-bar"></i><span>Hisobotlar</span><i class="fas fa-chevron-down ms-auto sidebar-arrow"></i>
+                    </a>
+                    <div class="collapse {% if request.resolver_match.url_name in ROLE_REPORTS_PAGES %}show{% endif %}" id="reportsSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item"><a class="nav-link py-1 {% if request.resolver_match.url_name == 'finance_page' %}active{% endif %}" href="/finance"><i class="fas fa-money-bill me-2"></i>Moliyaviy</a></li>
+                            <li class="nav-item"><a class="nav-link py-1 {% if request.resolver_match.url_name == 'reports_page' %}active{% endif %}" href="/reports"><i class="fas fa-file-alt me-2"></i>Kunlik / Davriy</a></li>
+                            <li class="nav-item"><a class="nav-link py-1 {% if request.resolver_match.url_name == 'expenses_page' %}active{% endif %}" href="/expenses"><i class="fas fa-receipt me-2"></i>Xarajatlar</a></li>
+                        </ul>
+                    </div>
+                </li>
+                {% endif %}
+
+                {% if current_user.role in ROLE_EGA_ADMIN %}
+                <li class="nav-item">
+                    <a class="nav-link {% if request.resolver_match.url_name in ROLE_ADMIN_PAGES %}active{% endif %}" href="#adminSubmenu" data-bs-toggle="collapse">
+                        <i class="fas fa-cog"></i><span>Boshqaruv</span><i class="fas fa-chevron-down ms-auto sidebar-arrow"></i>
+                    </a>
+                    <div class="collapse {% if request.resolver_match.url_name in ROLE_ADMIN_PAGES %}show{% endif %}" id="adminSubmenu">
+                        <ul class="nav flex-column ms-3">
+                            <li class="nav-item"><a class="nav-link py-1 {% if request.resolver_match.url_name == 'users_page' %}active{% endif %}" href="/users"><i class="fas fa-users-cog me-2"></i>Foydalanuvchilar</a></li>
+                            <li class="nav-item"><a class="nav-link py-1 {% if request.resolver_match.url_name == 'settings_page' %}active{% endif %}" href="/settings"><i class="fas fa-sliders-h me-2"></i>Sozlamalar</a></li>
+                            <li class="nav-item"><a class="nav-link py-1 {% if request.resolver_match.url_name == 'audit_page' %}active{% endif %}" href="/audit"><i class="fas fa-clipboard-list me-2"></i>Audit jurnali</a></li>
+                            <li class="nav-item"><a class="nav-link py-1 {% if request.resolver_match.url_name == 'archive_page' %}active{% endif %}" href="/archive"><i class="fas fa-archive me-2"></i>Arxiv</a></li>
+                            <li class="nav-item"><a class="nav-link py-1" href="#" onclick="createBackup()"><i class="fas fa-download me-2"></i>Zaxira yaratish</a></li>
+                        </ul>
+                    </div>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+            <small class="text-muted">v1.0 &copy; 2025</small>
+        </div>
+    </div>
+
+    <div class="main-wrapper" id="mainWrapper">
+        <nav class="topbar">
+            <div class="d-flex align-items-center">
+                <button class="btn btn-link sidebar-toggle me-3" onclick="toggleSidebar()">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <nav aria-label="breadcrumb" class="d-none d-md-block">
+                    <ol class="breadcrumb mb-0">
+                        <li class="breadcrumb-item"><a href="/" class="text-decoration-none"><i class="fas fa-home"></i></a></li>
+                        {% block breadcrumb %}{% endblock %}
+                    </ol>
+                </nav>
+            </div>
+            <div class="d-flex align-items-center">
+                <div class="dropdown me-2">
+                    <a class="nav-link position-relative px-2" href="#" id="notifBtn" role="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-bell"></i>
+                        <span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle d-none" id="notifCount" style="font-size:0.6rem;">0</span>
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-end notif-dropdown" style="width:360px; max-height:420px; overflow-y:auto;" id="notifDropdown">
+                        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                            <h6 class="mb-0 fw-bold"><i class="fas fa-bell me-1"></i>Bildirishnomalar</h6>
+                            <div>
+                                {% if current_user.role in 'ega admin' %}
+                                <button class="btn btn-sm btn-primary py-0" onclick="openSendNotifModal()" title="Xabar yuborish"><i class="fas fa-paper-plane"></i></button>
+                                {% endif %}
+                                <button class="btn btn-sm btn-outline-secondary py-0" onclick="markAllRead()" title="Barchasini o'qilgan qilish"><i class="fas fa-check-double"></i></button>
+                            </div>
+                        </div>
+                        <div id="notifList" class="p-2">
+                            <div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="dropdown">
+                    <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" role="button" data-bs-toggle="dropdown">
+                        <div class="avatar-sm bg-primary text-white rounded-circle d-flex align-items-center justify-content-center me-2" style="width:32px;height:32px;font-size:0.8rem;">
+                            {{ current_user.name|slice:":1"|upper }}
+                        </div>
+                        <span class="d-none d-md-inline">{{ current_user.name }}</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><span class="dropdown-item-text text-muted small"><i class="fas fa-shield-alt me-1"></i>{{ current_user.role|upper }}</span></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="/logout"><i class="fas fa-sign-out-alt me-2"></i>Chiqish</a></li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+
+        <div class="main-content">
+            <div class="container-fluid py-3">
+                {% if messages %}
+                {% for message in messages %}
+                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+                {% endif %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    {% block login_content %}{% endblock %}
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+    <script src="{% static 'js/app.js' %}"></script>
+    <script>
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const wrapper = document.getElementById('mainWrapper');
+        if (window.innerWidth <= 991) {
+            sidebar.classList.toggle('show');
+            let overlay = document.getElementById('sidebarOverlay');
+            if (!overlay) {
+                overlay = document.createElement('div');
+                overlay.id = 'sidebarOverlay';
+                overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:1035;display:none;';
+                overlay.onclick = function() { toggleSidebar(); };
+                document.body.appendChild(overlay);
+            }
+            overlay.style.display = sidebar.classList.contains('show') ? 'block' : 'none';
+        } else {
+            sidebar.classList.toggle('collapsed');
+            wrapper.classList.toggle('sidebar-collapsed');
+        }
+    }
+
+    async function loadNotifications() {
+        try {
+            const res = await fetch('/api/notifications');
+            if (!res.ok) return;
+            const data = await res.json();
+            const badge = document.getElementById('notifCount');
+            if (badge) {
+                if (data.unread_count > 0) {
+                    badge.textContent = data.unread_count;
+                    badge.classList.remove('d-none');
+                } else {
+                    badge.classList.add('d-none');
+                }
+            }
+            const list = document.getElementById('notifList');
+            if (!list) return;
+            if (!data.notifications || data.notifications.length === 0) {
+                list.innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-bell-slash fa-2x mb-2 d-block"></i><small>Yangi bildirishnoma yo\'q</small></div>';
+                return;
+            }
+            const typeIcons = { info: 'fa-info-circle text-primary', warning: 'fa-exclamation-triangle text-warning', success: 'fa-check-circle text-success', error: 'fa-times-circle text-danger' };
+            list.innerHTML = data.notifications.map(n => {
+                const icon = typeIcons[n.type] || typeIcons.info;
+                const time = n.created_at ? new Date(n.created_at).toLocaleString('uz-UZ', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+                return `<div class="d-flex align-items-start py-2 px-2 rounded mb-1 ${n.is_read ? '' : 'bg-light'}" style="cursor:pointer;" onclick="markNotifRead(${n.id})">
+                    <i class="fas ${icon} me-2 mt-1"></i>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold" style="font-size:0.85rem;">${escHtml(n.title)}</div>
+                        <small class="text-muted">${escHtml(n.message).substring(0,80)}${n.message.length>80?'...':''}</small>
+                        <div><small class="text-muted">${time}</small></div>
+                    </div>
+                    <button class="btn btn-sm text-muted py-0" onclick="event.stopPropagation();deleteNotif(${n.id})" title="O'chirish"><i class="fas fa-times"></i></button>
+                </div>`;
+            }).join('');
+        } catch(e) {}
+    }
+
+    function escHtml(s) {
+        if (!s) return '';
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML;
+    }
+
+    async function markNotifRead(id) {
+        await fetch(`/api/notifications/${id}/read`, { method: 'POST', headers: {'X-CSRFToken': getCsrfToken()} });
+        loadNotifications();
+    }
+
+    async function markAllRead() {
+        await fetch('/api/notifications/read-all', { method: 'POST', headers: {'X-CSRFToken': getCsrfToken()} });
+        loadNotifications();
+    }
+
+    async function deleteNotif(id) {
+        await fetch(`/api/notifications/${id}`, { method: 'DELETE', headers: {'X-CSRFToken': getCsrfToken()} });
+        loadNotifications();
+    }
+
+    function openSendNotifModal() {
+        Swal.fire({
+            title: 'Xabar yuborish',
+            html: `
+                <div class="text-start">
+                    <label class="form-label fw-semibold">Sarlavha *</label>
+                    <input type="text" id="swalTitle" class="form-control mb-2" placeholder="Xabar sarlavhasi">
+                    <label class="form-label fw-semibold">Xabar matni *</label>
+                    <textarea id="swalMessage" class="form-control mb-2" rows="3" placeholder="Xabar matnini kiriting..."></textarea>
+                    <label class="form-label fw-semibold">Tur</label>
+                    <select id="swalType" class="form-select mb-2">
+                        <option value="info">Ma'lumot</option>
+                        <option value="warning">Ogohlantirish</option>
+                        <option value="success">Muvaffaqiyat</option>
+                        <option value="error">Xatolik</option>
+                    </select>
+                    <label class="form-label fw-semibold">Kimga</label>
+                    <select id="swalTarget" class="form-select">
+                        <option value="">Barcha foydalanuvchilarga</option>
+                        <option value="doctor">Shifokorlar</option>
+                        <option value="registrator">Registratorlar</option>
+                        <option value="kassir">Kassirlar</option>
+                        <option value="lab">Laborantlar</option>
+                        <option value="admin">Adminlar</option>
+                    </select>
+                </div>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '<i class="fas fa-paper-plane me-1"></i>Yuborish',
+            cancelButtonText: 'Bekor',
+            confirmButtonColor: '#0d6efd',
+            preConfirm: () => {
+                const title = document.getElementById('swalTitle').value.trim();
+                const message = document.getElementById('swalMessage').value.trim();
+                if (!title || !message) { Swal.showValidationMessage('Sarlavha va xabar majburiy'); return false; }
+                return {
+                    title, message,
+                    type: document.getElementById('swalType').value,
+                    target_role: document.getElementById('swalTarget').value,
+                };
+            }
+        }).then(async (result) => {
+            if (!result.isConfirmed) return;
+            const res = await fetch('/api/notifications', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+                body: JSON.stringify(result.value)
+            });
+            const data = await res.json();
+            if (data.error) Swal.fire('Xatolik', data.error, 'error');
+            else Swal.fire('Yuborildi!', data.message, 'success');
+        });
+    }
+
+    document.querySelectorAll('.sidebar-nav .nav-link').forEach(function(link) {
+        link.addEventListener('click', function() {
+            if (window.innerWidth <= 991) {
+                var sidebar = document.getElementById('sidebar');
+                var overlay = document.getElementById('sidebarOverlay');
+                sidebar.classList.remove('show');
+                if (overlay) overlay.style.display = 'none';
+            }
+        });
+    });
+
+    loadNotifications();
+    setInterval(loadNotifications, 30000);
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

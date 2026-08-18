@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Navbat monitori — Mehrigiyo Denov{% endblock %}
+
+{% block content %}
+<div class="text-center mb-4">
+    <h3 class="fw-bold text-primary"><i class="fas fa-tv me-2"></i>Navbat monitori</h3>
+    <button class="btn btn-outline-secondary btn-sm" onclick="location.reload()">
+        <i class="fas fa-sync-alt me-1"></i> Yangilash
+    </button>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-5">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-primary text-white text-center py-3">
+                <h5 class="mb-0"><i class="fas fa-user me-2"></i>Hozirgi bemor</h5>
+            </div>
+            <div class="card-body text-center py-5" id="currentPatient">
+                <div class="text-muted py-5">
+                    <i class="fas fa-hourglass-half fa-3x mb-3"></i>
+                    <p class="lead">Bemor kutmoqda...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7">
+        <div class="card border-0 shadow-lg">
+            <div class="card-header bg-warning text-dark text-center py-3">
+                <h5 class="mb-0"><i class="fas fa-clock me-2"></i>Kutayotgan bemorlar</h5>
+            </div>
+            <div class="card-body" id="waitingList" style="max-height: 500px; overflow-y: auto;">
+                <div class="text-center text-muted py-4">
+                    <i class="fas fa-spinner fa-spin fa-2x mb-3"></i>
+                    <p>Yuklanmoqda...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function loadMonitor() {
+    fetch('/api/queue/monitor-data')
+        .then(r => r.json())
+        .then(data => {
+            const currentEl = document.getElementById('currentPatient');
+            if (data.current) {
+                const q = data.current;
+                currentEl.innerHTML = `
+                    <div class="animate__animated animate__pulse">
+                        <div class="display-1 fw-bold text-primary mb-2">${q.queue_number}</div>
+                        <h3 class="fw-bold">${q.patient ? q.patient.last_name + ' ' + q.patient.first_name : ''}</h3>
+                        <p class="lead text-muted">${q.doctor ? q.doctor.last_name + ' ' + q.doctor.first_name : ''}</p>
+                        <p class="text-muted">${q.service ? q.service.name : ''}</p>
+                    </div>
+                `;
+            } else {
+                currentEl.innerHTML = `
+                    <div class="text-muted py-5">
+                        <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                        <p class="lead">Hozircha bemor yo'q</p>
+                    </div>
+                `;
+            }
+
+            const waitingEl = document.getElementById('waitingList');
+            if (data.waiting.length === 0) {
+                waitingEl.innerHTML = '<p class="text-center text-muted py-4">Kutayotgan bemor yo\'q</p>';
+            } else {
+                waitingEl.innerHTML = data.waiting.map((q, i) => `
+                    <div class="d-flex align-items-center p-3 mb-2 bg-light rounded animate__animated animate__fadeIn" style="animation-delay: ${i * 0.1}s;">
+                        <div class="badge bg-warning text-dark fs-5 me-3">${q.queue_number}</div>
+                        <div class="flex-grow-1">
+                            <div class="fw-bold">${q.patient ? q.patient.last_name + ' ' + q.patient.first_name : ''}</div>
+                            <small class="text-muted">${q.doctor ? q.doctor.last_name + ' ' + q.doctor.first_name : ''} — ${q.service ? q.service.name : ''}</small>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        })
+        .catch(() => {});
+}
+
+loadMonitor();
+setInterval(loadMonitor, 5000);
+</script>
+{% endblock %}

@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+{% block title %}Xizmatlar — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Xizmatlar</li>{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h4 class="fw-bold mb-0"><i class="fas fa-concierge-bell me-2 text-success"></i>Xizmatlar</h4>
+    <button class="btn btn-success" onclick="openAddModal()" id="addBtn">
+        <i class="fas fa-plus me-1"></i> Yangi xizmat
+    </button>
+</div>
+
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Bo'lim</label>
+                <select class="form-select" id="deptFilter" onchange="loadServices()">
+                    <option value="">Barchasi</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Holat</label>
+                <select class="form-select" id="activeFilter" onchange="loadServices()">
+                    <option value="false">Barchasi</option>
+                    <option value="true">Faol</option>
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3" id="servicesContainer"></div>
+
+<div class="modal fade" id="serviceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="modalTitle">Yangi xizmat</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="serviceForm">
+                    <input type="hidden" id="serviceId" value="">
+                    <div class="mb-3">
+                        <label class="form-label">Nomi *</label>
+                        <input type="text" class="form-control" id="name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Bo'limi *</label>
+                        <input type="text" class="form-control" id="department" required list="deptList">
+                        <datalist id="deptList">
+                            <option value="Umumiy">
+                            <option value="Nevrologiya">
+                            <option value="Otorinolaringologiya">
+                            <option value="Diagnostika">
+                            <option value="Laboratoriya">
+                            <option value="Davolash">
+                            <option value="Fizioterapiya">
+                            <option value="Bolalar">
+                            <option value="Ginekologiya">
+                            <option value="Kardiologiya">
+                            <option value="Urologiya">
+                            <option value="Travmatologiya">
+                            <option value="Dermatologiya">
+                        </datalist>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Narxi (so'm)</label>
+                            <input type="number" class="form-control" id="price" min="0">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Davomiyligi (daqiqa)</label>
+                            <input type="number" class="form-control" id="duration" min="1" value="30">
+                        </div>
+                    </div>
+                    <div class="mb-3 mt-3">
+                        <label class="form-label">Tavsifi</label>
+                        <textarea class="form-control" id="description" rows="3"></textarea>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" class="form-check-input" id="isActive" checked>
+                        <label class="form-check-label">Faol</label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor</button>
+                <button type="button" class="btn btn-success" onclick="saveService()">
+                    <i class="fas fa-save me-1"></i> Saqlash
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let allServices = [];
+
+function loadServices() {
+    const dept = document.getElementById('deptFilter').value;
+    const active = document.getElementById('activeFilter').value;
+
+    fetch(`/api/services?department=${dept}&active_only=${active}`)
+        .then(r => r.json())
+        .then(data => {
+            allServices = data.services;
+            const container = document.getElementById('servicesContainer');
+
+            const depts = [...new Set(allServices.map(s => s.department))];
+            const filter = document.getElementById('deptFilter');
+            const currentVal = filter.value;
+            filter.innerHTML = '<option value="">Barchasi</option>' + depts.map(d => `<option value="${d}" ${d === currentVal ? 'selected' : ''}>${d}</option>`).join('');
+
+            if (!allServices.length) {
+                container.innerHTML = '<div class="col-12 text-center text-muted py-5"><i class="fas fa-concierge-bell fa-3x mb-3"></i><p>Xizmatlar topilmadi</p></div>';
+                return;
+            }
+
+            container.innerHTML = allServices.map(s => `
+                <div class="col-xl-4 col-md-6">
+                    <div class="card border-0 shadow-sm h-100 animate__animated animate__fadeIn">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between mb-2">
+                                <h6 class="fw-bold mb-0">${escapeHtml(s.name)}</h6>
+                                <span class="badge ${s.is_active ? 'bg-success' : 'bg-secondary'}">${s.is_active ? 'Faol' : 'Nofaol'}</span>
+                            </div>
+                            <p class="text-muted small mb-2"><i class="fas fa-building me-1"></i> ${escapeHtml(s.department)}</p>
+                            <p class="mb-1"><strong class="text-primary">${formatNumber(s.price)} so'm</strong></p>
+                            <p class="text-muted small mb-0"><i class="fas fa-clock me-1"></i> ${s.duration} daqiqa</p>
+                            ${s.description ? `<p class="text-muted small mt-2">${escapeHtml(s.description)}</p>` : ''}
+                        </div>
+                        <div class="card-footer bg-white border-0">
+                            <button class="btn btn-sm btn-outline-warning me-1" data-service='${JSON.stringify(s).replace(/'/g, "&#39;")}' onclick="editServiceFromBtn(this)"><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteService(${s.id})"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        });
+}
+
+function formatNumber(n) { return parseFloat(n).toLocaleString('uz-UZ'); }
+
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function editServiceFromBtn(btn) {
+    editService(JSON.parse(btn.dataset.service));
+}
+
+function openAddModal() {
+    document.getElementById('modalTitle').textContent = 'Yangi xizmat';
+    document.getElementById('serviceForm').reset();
+    document.getElementById('serviceId').value = '';
+    document.getElementById('isActive').checked = true;
+    new bootstrap.Modal(document.getElementById('serviceModal')).show();
+}
+
+function editService(s) {
+    document.getElementById('modalTitle').textContent = 'Xizmatni tahrirlash';
+    document.getElementById('serviceId').value = s.id;
+    document.getElementById('name').value = s.name;
+    document.getElementById('department').value = s.department;
+    document.getElementById('price').value = s.price;
+    document.getElementById('duration').value = s.duration;
+    document.getElementById('description').value = s.description || '';
+    document.getElementById('isActive').checked = s.is_active;
+    new bootstrap.Modal(document.getElementById('serviceModal')).show();
+}
+
+function saveService() {
+    const id = document.getElementById('serviceId').value;
+    const data = {
+        name: document.getElementById('name').value,
+        department: document.getElementById('department').value,
+        price: document.getElementById('price').value,
+        duration: document.getElementById('duration').value,
+        description: document.getElementById('description').value,
+        is_active: document.getElementById('isActive').checked,
+    };
+
+    if (!data.name || !data.department) { Swal.fire('Xatolik!', 'Nomi va bo\'limi kiritilishi shart', 'error'); return; }
+
+    fetch(id ? `/api/services/${id}` : '/api/services', {
+        method: id ? 'PUT' : 'POST',
+        headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken()},
+        body: JSON.stringify(data),
+    }).then(r => r.json()).then(d => {
+        if (d.error) { Swal.fire('Xatolik!', d.error, 'error'); return; }
+        Swal.fire('Tayyor!', d.message, 'success');
+        bootstrap.Modal.getInstance(document.getElementById('serviceModal')).hide();
+        loadServices();
+    });
+}
+
+function deleteService(id) {
+    Swal.fire({title: 'O\'chirilsinmi?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#dc3545', confirmButtonText: 'Ha'}).then(r => {
+        if (r.isConfirmed) {
+            fetch(`/api/services/${id}`, {method: 'DELETE', headers: {'X-CSRFToken': getCsrfToken()}}).then(r => r.json()).then(d => {
+                Swal.fire('O\'chirildi!', d.message, 'success'); loadServices();
+            });
+        }
+    });
+}
+
+loadServices();
+</script>
+{% endblock %}

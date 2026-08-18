@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+
+{% block title %}Foydalanuvchilar — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Foydalanuvchilar</li>{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h4><i class="fas fa-users-cog me-2"></i>Foydalanuvchilar</h4>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#userModal" id="btnAddUser">
+      <i class="fas fa-plus me-1"></i>Qo'shish
+    </button>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="card-body table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>#</th>
+            <th>Login</th>
+            <th>To'liq ism</th>
+            <th>Telefon</th>
+            <th>Roli</th>
+            <th>Faol</th>
+            <th>Oxirgi kirish</th>
+            <th>Amallar</th>
+          </tr>
+        </thead>
+        <tbody id="usersTableBody">
+          <tr><td colspan="8" class="text-center text-muted">Yuklanmoqda...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- USER MODAL -->
+<div class="modal fade" id="userModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="userModalTitle">Foydalanuvchi qo'shish</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="userForm">
+          <input type="hidden" id="userId">
+          <div class="mb-3">
+            <label class="form-label">Login</label>
+            <input type="text" class="form-control" id="username" required>
+          </div>
+          <div class="mb-3" id="passwordGroup">
+            <label class="form-label">Parol</label>
+            <input type="password" class="form-control" id="password">
+            <small class="text-muted" id="passwordHint"></small>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">To'liq ism</label>
+            <input type="text" class="form-control" id="full_name" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Roli</label>
+            <select class="form-select" id="role" required>
+              <option value="user">Oddiy foydalanuvchi</option>
+              <option value="registrator">Registrator</option>
+              <option value="kassir">Kassir</option>
+              <option value="doctor">Shifokor</option>
+              <option value="lab">Laborant</option>
+              <option value="admin">Admin</option>
+              <option value="ega">Ega</option>
+            </select>
+          </div>
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" id="is_active" checked>
+            <label class="form-check-label" for="is_active">Faol</label>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor qilish</button>
+        <button type="button" class="btn btn-primary" id="btnSaveUser"><i class="fas fa-save me-1"></i>Saqlash</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PHONE MODAL -->
+<div class="modal fade" id="phoneModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="phoneModalTitle">Telefon qo'shish</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="phoneUserId">
+        <div class="mb-2">
+          <label class="form-label fw-semibold" id="phoneUserName"></label>
+        </div>
+        <div class="input-group">
+          <span class="input-group-text"><i class="fas fa-phone"></i></span>
+          <input type="tel" class="form-control" id="phoneInput" placeholder="+998 XX XXX XX XX">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Bekor</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnSavePhone"><i class="fas fa-save me-1"></i>Saqlash</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const ROLE_BADGES = {
+  ega: 'bg-dark',
+  admin: 'bg-primary',
+  doctor: 'bg-success',
+  lab: 'bg-info',
+  kassir: 'bg-danger',
+  registrator: 'bg-warning text-dark',
+  user: 'bg-secondary'
+};
+
+const ROLE_LABELS = {
+  ega: 'Ega',
+  admin: 'Admin',
+  doctor: 'Shifokor',
+  lab: 'Laborant',
+  kassir: 'Kassir',
+  registrator: 'Registrator',
+  user: 'Oddiy'
+};
+
+let users = [];
+let phoneModal = null;
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+function editPhoneFromBtn(btn) {
+  editPhone(parseInt(btn.dataset.uid), btn.dataset.username, btn.dataset.phone);
+}
+
+function deleteUserFromBtn(btn) {
+  deleteUser(parseInt(btn.dataset.uid), btn.dataset.username, btn.dataset.role);
+}
+
+async function loadUsers() {
+  try {
+    const res = await fetch('/api/users');
+    const data = await res.json();
+    users = data.users || data;
+    renderTable();
+  } catch (e) {
+    Swal.fire('Xatolik', 'Foydalanuvchilarni yuklashda xatolik', 'error');
+  }
+}
+
+function renderTable() {
+  const tbody = document.getElementById('usersTableBody');
+  if (!users.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted">Foydalanuvchilar topilmadi</td></tr>';
+    return;
+  }
+  tbody.innerHTML = users.map((u, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td><strong>${escapeHtml(u.username)}</strong></td>
+      <td>${escapeHtml(u.full_name || '')}</td>
+      <td>
+        ${u.phone
+          ? `<span class="badge bg-success"><i class="fas fa-phone me-1"></i>${escapeHtml(u.phone)}</span>
+             <button class="btn btn-sm btn-outline-warning ms-1 py-0" data-uid="${u.id}" data-username="${escapeHtml(u.username)}" data-phone="${escapeHtml(u.phone || '')}" onclick="editPhoneFromBtn(this)" title="Telefonni tahrirlash"><i class="fas fa-edit"></i></button>`
+          : `<button class="btn btn-sm btn-outline-primary" data-uid="${u.id}" data-username="${escapeHtml(u.username)}" data-phone="" onclick="editPhoneFromBtn(this)" title="Telefon qo'shish"><i class="fas fa-plus me-1"></i>Qo'shish</button>`
+        }
+      </td>
+      <td><span class="badge ${ROLE_BADGES[u.role] || 'bg-secondary'}">${ROLE_LABELS[u.role] || u.role}</span></td>
+      <td>
+        <span class="badge ${u.is_active ? 'bg-success' : 'bg-danger'}">
+          <i class="fas fa-${u.is_active ? 'check' : 'times'} me-1"></i>${u.is_active ? 'Faol' : 'Nofaol'}
+        </span>
+      </td>
+      <td class="text-muted small">${u.last_login ? new Date(u.last_login).toLocaleString('uz-UZ') : '—'}</td>
+      <td>
+        <button class="btn btn-sm btn-outline-success me-1" onclick="toggleActive(${u.id})" title="Holatini o'zgartirish">
+          <i class="fas fa-toggle-${u.is_active ? 'on' : 'off'}"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-primary me-1" onclick="editUser(${u.id})" title="Tahrirlash">
+          <i class="fas fa-edit"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-danger" data-uid="${u.id}" data-username="${escapeHtml(u.username)}" data-role="${u.role}" onclick="deleteUserFromBtn(this)" title="O'chirish">
+          <i class="fas fa-trash"></i>
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('btnAddUser').addEventListener('click', () => {
+  document.getElementById('userModalTitle').textContent = "Foydalanuvchi qo'shish";
+  document.getElementById('userId').value = '';
+  document.getElementById('userForm').reset();
+  document.getElementById('is_active').checked = true;
+  document.getElementById('username').readOnly = false;
+  document.getElementById('password').required = true;
+  document.getElementById('passwordGroup').style.display = '';
+  document.getElementById('passwordHint').textContent = '';
+  document.getElementById('password').value = '';
+});
+
+function editUser(id) {
+  const u = users.find(x => x.id === id);
+  if (!u) return;
+  document.getElementById('userModalTitle').textContent = 'Foydalanuvchini tahrirlash';
+  document.getElementById('userId').value = u.id;
+  document.getElementById('username').value = u.username;
+  document.getElementById('username').readOnly = true;
+  document.getElementById('full_name').value = u.full_name || '';
+  document.getElementById('role').value = u.role;
+  document.getElementById('is_active').checked = u.is_active;
+  document.getElementById('password').value = '';
+  document.getElementById('password').required = false;
+  document.getElementById('passwordGroup').style.display = '';
+  document.getElementById('passwordHint').textContent = "Bo'sh qoldirsangiz parol o'zgarmaydi";
+  new bootstrap.Modal(document.getElementById('userModal')).show();
+}
+
+function editPhone(id, username, currentPhone) {
+  document.getElementById('phoneUserId').value = id;
+  document.getElementById('phoneUserName').textContent = username;
+  document.getElementById('phoneInput').value = currentPhone || '';
+  document.getElementById('phoneModalTitle').textContent = currentPhone ? 'Telefonni tahrirlash' : "Telefon qo'shish";
+  if (!phoneModal) phoneModal = new bootstrap.Modal(document.getElementById('phoneModal'));
+  phoneModal.show();
+}
+
+document.getElementById('btnSavePhone').addEventListener('click', async () => {
+  const id = document.getElementById('phoneUserId').value;
+  const phone = document.getElementById('phoneInput').value.trim();
+
+  if (!phone) {
+    Swal.fire('Diqqat', 'Telefon raqam kiritilishi shart', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/users/${id}/phone`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
+      body: JSON.stringify({ phone })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    phoneModal.hide();
+    Swal.fire({ icon: 'success', title: 'Saqlandi!', timer: 1200, showConfirmButton: false });
+    loadUsers();
+  } catch (e) {
+    Swal.fire('Xatolik', e.message || "Saqlashda xatolik", 'error');
+  }
+});
+
+async function toggleActive(id) {
+  try {
+    const res = await fetch(`/api/users/${id}/toggle-active`, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': getCsrfToken() }
+    });
+    if (!res.ok) throw new Error();
+    Swal.fire({ icon: 'success', timer: 800, showConfirmButton: false });
+    loadUsers();
+  } catch (e) {
+    Swal.fire('Xatolik', "Holatni o'zgartirib bo'lmadi", 'error');
+  }
+}
+
+async function deleteUser(id, username, role) {
+  if (role === 'ega') {
+    Swal.fire('Taqiqlangan', "Ega foydalanuvchisini o'chirib bo'lmaydi!", 'warning');
+    return;
+  }
+  const result = await Swal.fire({
+    title: "O'chirilsinmi?",
+    text: `"${username}" foydalanuvchisi o'chiriladi.`,
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#d33',
+    confirmButtonText: "Ha, o'chirish",
+    cancelButtonText: 'Bekor'
+  });
+  if (!result.isConfirmed) return;
+
+  try {
+    const res = await fetch(`/api/users/${id}`, {
+      method: 'DELETE',
+      headers: { 'X-CSRFToken': getCsrfToken() }
+    });
+    if (!res.ok) throw new Error();
+    Swal.fire({ icon: 'success', title: "O'chirildi!", timer: 1200, showConfirmButton: false });
+    loadUsers();
+  } catch (e) {
+    Swal.fire('Xatolik', "O'chirib bo'lmadi", 'error');
+  }
+}
+
+document.getElementById('btnSaveUser').addEventListener('click', async () => {
+  const id = document.getElementById('userId').value;
+  const payload = {
+    full_name: document.getElementById('full_name').value,
+    role: document.getElementById('role').value,
+    is_active: document.getElementById('is_active').checked
+  };
+
+  const pw = document.getElementById('password').value;
+
+  try {
+    let method, url;
+    if (id) {
+      method = 'PUT';
+      url = `/api/users/${id}`;
+      if (pw) payload.password = pw;
+    } else {
+      method = 'POST';
+      url = '/api/users';
+      payload.username = document.getElementById('username').value;
+      payload.password = pw;
+    }
+
+    const res = await fetch(url, {
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCsrfToken()
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    bootstrap.Modal.getInstance(document.getElementById('userModal')).hide();
+    await loadUsers();
+
+    if (!id && data.user) {
+      const phoneResult = await Swal.fire({
+        title: 'Foydalanuvchi yaratildi!',
+        text: `"${data.user.full_name}" muvaffaqiyatli yaratildi. Telefon raqamini qo'shmoqchimisiz?`,
+        icon: 'success',
+        showCancelButton: true,
+        confirmButtonText: 'Ha, telefon qo\'shish',
+        cancelButtonText: 'Yo\'q, keyin',
+      });
+      if (phoneResult.isConfirmed) {
+        editPhone(data.user.id, data.user.username, '');
+      }
+    } else {
+      Swal.fire({ icon: 'success', title: 'Saqlandi!', timer: 1200, showConfirmButton: false });
+    }
+  } catch (e) {
+    Swal.fire('Xatolik', 'Saqlashda xatolik yuz berdi', 'error');
+  }
+});
+
+loadUsers();
+</script>
+{% endblock %}

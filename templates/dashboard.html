@@ -1,0 +1,410 @@
+{% extends "base.html" %}
+{% load mehrigiyo_tags %}
+{% block title %}Bosh sahifa — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Bosh sahifa</li>{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h4 class="fw-bold"><i class="fas fa-home me-2 text-primary"></i>
+            {% if current_user.role == 'doctor' %}Shifokor paneli
+            {% elif current_user.role == 'registrator' %}Registrator paneli
+            {% elif current_user.role == 'lab' %}Laborant paneli
+            {% elif current_user.role == 'kassir' %}Kassir paneli
+            {% else %}Boshqaruv paneli{% endif %}
+        </h4>
+        <small class="text-muted">{{ system_settings.working_hours|default:'08:00 - 18:00' }} | {{ current_user.name }}</small>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm bg-primary text-white animate__animated animate__fadeIn">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50">Bugungi bemorlar</h6>
+                        <h2 class="mb-0">{{ today_patients }}</h2>
+                    </div>
+                    <div class="align-self-center"><i class="fas fa-users fa-2x opacity-50"></i></div>
+                </div>
+                <small class="text-white-50">Kutilmoqda: {{ waiting }} | Ichkarida: {{ in_session }}</small>
+            </div>
+        </div>
+    </div>
+    {% if current_user.role in ROLE_BASIC %}
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm bg-success text-white animate__animated animate__fadeIn" style="animation-delay:0.1s;">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50">Bugungi daromad</h6>
+                        <h2 class="mb-0">{{ today_income|currency }} </h2>
+                    </div>
+                    <div class="align-self-center"><i class="fas fa-money-bill-wave fa-2x opacity-50"></i></div>
+                </div>
+                <small class="text-white-50">Tugallangan: {{ completed }}</small>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if current_user.role in ROLE_EGA_ADMIN %}
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm bg-info text-white animate__animated animate__fadeIn" style="animation-delay:0.2s;">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50">Oylik daromad</h6>
+                        <h2 class="mb-0">{{ month_income|currency }}</h2>
+                    </div>
+                    <div class="align-self-center"><i class="fas fa-calendar-check fa-2x opacity-50"></i></div>
+                </div>
+                <small class="text-white-50">Haftalik: {{ week_income|currency }}</small>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if current_user.role in ROLE_EGA_ADMIN %}
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm bg-warning text-white animate__animated animate__fadeIn" style="animation-delay:0.3s;">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50">Ombor ogohlantirish</h6>
+                        <h2 class="mb-0">{{ low_stock }}</h2>
+                    </div>
+                    <div class="align-self-center"><i class="fas fa-exclamation-triangle fa-2x opacity-50"></i></div>
+                </div>
+                <small class="text-white-50">Kam qolgan dorilar</small>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% if current_user.role in ROLE_LAB %}
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm bg-danger text-white animate__animated animate__fadeIn" style="animation-delay:0.35s;">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50">Kutilayotgan tahlillar</h6>
+                        <h2 class="mb-0">{{ pending_labs }}</h2>
+                    </div>
+                    <div class="align-self-center"><i class="fas fa-flask fa-2x opacity-50"></i></div>
+                </div>
+                <small class="text-white-50">Laboratoriya</small>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    <div class="col-xl-3 col-md-6">
+        <div class="card border-0 shadow-sm animate__animated animate__fadeIn" style="animation-delay:0.4s; background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:#fff;">
+            <div class="card-body">
+                <div class="d-flex justify-content-between">
+                    <div>
+                        <h6 class="text-white-50">Jami bemorlar</h6>
+                        <h2 class="mb-0">{{ total_patients }}</h2>
+                    </div>
+                    <div class="align-self-center"><i class="fas fa-user-injured fa-2x opacity-50"></i></div>
+                </div>
+                <small class="text-white-50">Shifokorlar: {{ total_doctors }} | Xizmatlar: {{ total_services }}</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if current_user.role in ROLE_EGA_ADMIN %}
+<div class="row g-3 mb-4">
+    <div class="col-xl-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-bolt me-2 text-warning"></i>Tez harakatlar</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="/queue" class="btn btn-outline-primary"><i class="fas fa-plus-circle me-2"></i>Yangi navbat</a>
+                    <a href="/payments" class="btn btn-outline-success"><i class="fas fa-credit-card me-2"></i>To'lov qabul qilish</a>
+                    <a href="/patients" class="btn btn-outline-info"><i class="fas fa-user-plus me-2"></i>Bemor qo'shish</a>
+                    <a href="/reports" class="btn btn-outline-secondary"><i class="fas fa-chart-bar me-2"></i>Hisobotlar</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-receipt me-2 text-success"></i>Bugungi xulosa</h6>
+                <button class="btn btn-sm btn-outline-primary" onclick="loadTodaySummary()"><i class="fas fa-sync-alt"></i></button>
+            </div>
+            <div class="card-body" id="todaySummaryBody">
+                <div class="text-center py-3"><div class="spinner-border text-primary" role="status"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-user-md me-2 text-primary"></i>Shifokorlar bo'yicha kunlik hisobot</h6>
+                <div>
+                    <button class="btn btn-sm btn-outline-success" onclick="sendDoctorReportToEga()"><i class="fas fa-paper-plane me-1"></i>Egaga yuborish</button>
+                    <button class="btn btn-sm btn-outline-primary" onclick="loadDoctorSummary()"><i class="fas fa-sync-alt"></i></button>
+                </div>
+            </div>
+            <div class="card-body" id="doctorSummaryBody">
+                <div class="text-center py-3"><div class="spinner-border text-primary" role="status"></div></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if current_user.role in ROLE_EGA_ADMIN %}
+<div class="row g-3 mb-4">
+    <div class="col-xl-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-chart-line me-2 text-primary"></i>Haftalik daromad grafigi</h6>
+            </div>
+            <div class="card-body">
+                <canvas id="incomeChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-chart-pie me-2 text-success"></i>Top xizmatlar</h6>
+            </div>
+            <div class="card-body">
+                <canvas id="servicesChart" height="250"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-xl-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0 d-flex justify-content-between">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-list me-2 text-info"></i>So'nggi navbatlar</h6>
+                <a href="/queue" class="btn btn-sm btn-outline-primary">Barchasi</a>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr><th>Navbat</th><th>Bemor</th><th>Shifokor</th><th>Holat</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for q in recent_queues %}
+                            <tr>
+                                <td><span class="badge bg-primary">{{ q.queue_number }}</span></td>
+                                <td>{{ q.patient.first_name }} {{ q.patient.last_name }}</td>
+                                <td>{{ q.doctor.first_name }} {{ q.doctor.last_name }}</td>
+                                <td>
+                                    {% if q.status == 'kutmoqda' %}<span class="badge bg-warning text-dark">Kutmoqda</span>
+                                    {% elif q.status == 'ichkarida' %}<span class="badge bg-info text-white">Ichkarida</span>
+                                    {% elif q.status == 'tugallangan' %}<span class="badge bg-success">Tugallangan</span>
+                                    {% elif q.status == 'bekor_qilingan' %}<span class="badge bg-danger">Bekor</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                            {% if not recent_queues %}
+                            <tr><td colspan="4" class="text-center text-muted py-4">Bugun hali navbat yo'q</td></tr>
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white border-0">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-user-md me-2 text-success"></i>Top shifokorlar</h6>
+            </div>
+            <div class="card-body">
+                {% for doc in top_doctors %}
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div class="d-flex align-items-center">
+                        <div class="avatar-sm bg-light rounded-circle d-flex align-items-center justify-content-center me-2" style="width:40px;height:40px;">
+                            <i class="fas fa-user-md text-primary"></i>
+                        </div>
+                        <span class="fw-semibold">{{ doc.doctor__last_name }} {{ doc.doctor__first_name }}</span>
+                    </div>
+                    <span class="badge bg-primary rounded-pill">{{ doc.count }} bemor</span>
+                </div>
+                {% endfor %}
+                {% if not top_doctors %}
+                <p class="text-center text-muted py-3">Bugun hali qabul yo'q</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+{% if current_user.role in ROLE_EGA_ADMIN %}
+const ctx = document.getElementById('incomeChart').getContext('2d');
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: {{ chart_labels|tojson }},
+        datasets: [{
+            label: 'Daromad (so\'m)',
+            data: {{ chart_income|tojson }},
+            borderColor: '#0d6efd',
+            backgroundColor: 'rgba(13, 110, 253, 0.1)',
+            fill: true, tension: 0.4, borderWidth: 2,
+        }, {
+            label: 'Bemorlar soni',
+            data: {{ chart_patients|tojson }},
+            borderColor: '#198754',
+            backgroundColor: 'rgba(25, 135, 84, 0.1)',
+            fill: false, tension: 0.4, borderWidth: 2,
+            yAxisID: 'y1',
+        }]
+    },
+    options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'top' } },
+        scales: {
+            y: { beginAtZero: true, position: 'left' },
+            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false } }
+        }
+    }
+});
+
+const svcCtx = document.getElementById('servicesChart').getContext('2d');
+const svcLabels = {{ top_services|mapattr:'service__name'|tojson }};
+const svcData = {{ top_services|mapattr:'count'|tojson }};
+if (svcLabels.length > 0) {
+    new Chart(svcCtx, {
+        type: 'doughnut',
+        data: {
+            labels: svcLabels,
+            datasets: [{ data: svcData, backgroundColor: ['#0d6efd','#198754','#ffc107','#dc3545','#6f42c1'] }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+}
+{% endif %}
+
+async function loadTodaySummary() {
+    const el = document.getElementById('todaySummaryBody');
+    if (!el) return;
+    try {
+        const res = await fetch('/api/dashboard/summary');
+        const s = await res.json();
+        const fmt = v => new Intl.NumberFormat('uz-UZ').format(v) + " so'm";
+        el.innerHTML = `
+        <div class="row text-center g-2">
+            <div class="col-4">
+                <div class="p-2 rounded bg-light">
+                    <small class="text-muted d-block">Daromad</small>
+                    <h5 class="text-success mb-0">${fmt(s.today_income)}</h5>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="p-2 rounded bg-light">
+                    <small class="text-muted d-block">Xarajat</small>
+                    <h5 class="text-danger mb-0">${fmt(s.today_expense)}</h5>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="p-2 rounded bg-light">
+                    <small class="text-muted d-block">Sof foyda</small>
+                    <h5 class="text-primary mb-0">${fmt(s.today_net)}</h5>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="p-2 rounded bg-light">
+                    <small class="text-muted d-block">Naqd</small>
+                    <h6 class="mb-0">${fmt(s.naqd)}</h6>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="p-2 rounded bg-light">
+                    <small class="text-muted d-block">Karta</small>
+                    <h6 class="mb-0">${fmt(s.karta)}</h6>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="p-2 rounded bg-light">
+                    <small class="text-muted d-block">Navbat</small>
+                    <h6 class="mb-0">${s.completed}/${s.total_queue}</h6>
+                </div>
+            </div>
+        </div>`;
+    } catch (e) {
+        el.innerHTML = '<p class="text-danger text-center py-2">Xatolik</p>';
+    }
+}
+loadTodaySummary();
+
+async function loadDoctorSummary() {
+    const el = document.getElementById('doctorSummaryBody');
+    if (!el) return;
+    try {
+        const res = await fetch('/api/dashboard/doctor-summary');
+        const data = await res.json();
+        const fmt = v => new Intl.NumberFormat('uz-UZ').format(v) + " so'm";
+        if (!data.doctors || data.doctors.length === 0) {
+            el.innerHTML = '<p class="text-center text-muted py-3">Bugun hali qabul yo\'q</p>';
+            return;
+        }
+        let html = '<div class="table-responsive"><table class="table table-hover table-sm mb-0"><thead class="table-light"><tr>';
+        html += '<th>Shifokor</th><th class="text-center">Jami</th><th class="text-center">Tugallangan</th><th class="text-center">Kutmoqda</th><th class="text-center">Bekor</th><th class="text-end">Daromad</th></tr></thead><tbody>';
+        data.doctors.forEach(function(doc) {
+            html += '<tr>';
+            html += '<td class="fw-semibold">' + doc.name + '</td>';
+            html += '<td class="text-center"><span class="badge bg-primary">' + doc.total + '</span></td>';
+            html += '<td class="text-center"><span class="badge bg-success">' + doc.completed + '</span></td>';
+            html += '<td class="text-center"><span class="badge bg-warning text-dark">' + doc.waiting + '</span></td>';
+            html += '<td class="text-center"><span class="badge bg-danger">' + doc.cancelled + '</span></td>';
+            html += '<td class="text-end">' + fmt(doc.income) + '</td>';
+            html += '</tr>';
+        });
+        html += '</tbody></table></div>';
+        el.innerHTML = html;
+    } catch (e) {
+        el.innerHTML = '<p class="text-danger text-center py-2">Xatolik</p>';
+    }
+}
+loadDoctorSummary();
+
+async function sendDoctorReportToEga() {
+    const { value: confirm } = await Swal.fire({
+        title: 'Bugungi hisobotni egaga yuborishmi?',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#198754',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: 'Ha, yuborish',
+        cancelButtonText: 'Yo\'q'
+    });
+    if (!confirm) return;
+    try {
+        const res = await fetch('/api/reports/send-to-ega', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+            body: JSON.stringify({ date: new Date().toISOString().split('T')[0] })
+        });
+        const data = await res.json();
+        if (data.success) {
+            Swal.fire('Tayyor!', data.message || 'Hisobot yuborildi', 'success');
+        } else {
+            Swal.fire('Xatolik', data.error || 'Yuborib bo\'lmadi', 'error');
+        }
+    } catch (e) {
+        Swal.fire('Xatolik', 'Server bilan bog\'lanishda xatolik', 'error');
+    }
+}
+</script>
+{% endblock %}

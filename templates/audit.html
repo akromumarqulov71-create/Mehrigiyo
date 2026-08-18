@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Audit jurnali — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Audit jurnali</li>{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <h4 class="mb-4"><i class="fas fa-clipboard-list me-2"></i>Audit jurnali</h4>
+
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <form id="auditFilterForm" class="row g-3 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Foydalanuvchi</label>
+          <select class="form-select" id="filterUserId">
+            <option value="">Barchasi</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Ob'ekt turi</label>
+          <select class="form-select" id="filterEntityType">
+            <option value="">Barchasi</option>
+            <option value="user">Foydalanuvchi</option>
+            <option value="patient">Bemor</option>
+            <option value="appointment">Navbat</option>
+            <option value="medical_record">Tibbiy karta</option>
+            <option value="analysis">Tahlil</option>
+            <option value="settings">Sozlamalar</option>
+            <option value="payment">To'lov</option>
+            <option value="pharmacy">Ombor</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold">Amal turi</label>
+          <select class="form-select" id="filterAction">
+            <option value="">Barchasi</option>
+            <option value="create">Yaratish</option>
+            <option value="update">Tahrirlash</option>
+            <option value="delete">O'chirish</option>
+            <option value="login">Kirish</option>
+            <option value="logout">Chiqish</option>
+            <option value="export">Eksport</option>
+          </select>
+        </div>
+        <div class="col-md-3">
+          <button type="button" class="btn btn-primary w-100" id="btnFilter">
+            <i class="fas fa-search me-1"></i>Qidirish
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card shadow-sm">
+    <div class="card-body table-responsive">
+      <table class="table table-sm table-hover align-middle">
+        <thead class="table-light">
+          <tr>
+            <th>Sana</th>
+            <th>Foydalanuvchi</th>
+            <th>Amal</th>
+            <th>Ob'ekt turi</th>
+            <th>Ob'ekt ID</th>
+            <th>IP manzil</th>
+            <th>Eski qiymat</th>
+            <th>Yangi qiymat</th>
+          </tr>
+        </thead>
+        <tbody id="auditTableBody">
+          <tr><td colspan="8" class="text-center text-muted py-4">
+            <i class="fas fa-spinner fa-spin me-1"></i>Yuklanmoqda...
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-footer d-flex justify-content-between align-items-center">
+      <span class="text-muted small" id="auditCount">0 ta yozuv</span>
+      <nav>
+        <ul class="pagination pagination-sm mb-0" id="auditPagination"></ul>
+      </nav>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const ACTION_COLORS = {
+  create: 'bg-success',
+  update: 'bg-warning text-dark',
+  delete: 'bg-danger',
+  login: 'bg-info text-dark',
+  logout: 'bg-secondary',
+  export: 'bg-secondary'
+};
+
+const ACTION_LABELS = {
+  create: 'Yaratdi',
+  update: 'Tahrirladi',
+  delete: "O'chirdi",
+  login: 'Kirish',
+  logout: 'Chiqish',
+  export: 'Eksport'
+};
+
+let currentPage = 1;
+const perPage = 50;
+
+async function loadUsers() {
+  try {
+    const res = await fetch('/api/users');
+    const data = await res.json();
+    const users = data.users || data || [];
+    const select = document.getElementById('filterUserId');
+    users.forEach(function(u) {
+      var opt = document.createElement('option');
+      opt.value = u.id;
+      opt.textContent = u.full_name || u.username;
+      select.appendChild(opt);
+    });
+  } catch (e) { /* ignore */ }
+}
+
+async function loadAudit(page) {
+  page = page || 1;
+  var params = new URLSearchParams();
+  var userId = document.getElementById('filterUserId').value;
+  var entityType = document.getElementById('filterEntityType').value;
+  var action = document.getElementById('filterAction').value;
+  if (userId) params.set('user_id', userId);
+  if (entityType) params.set('entity_type', entityType);
+  if (action) params.set('action', action);
+  params.set('page', page);
+  params.set('per_page', perPage);
+
+  try {
+    var res = await fetch('/api/audit?' + params.toString());
+    var data = await res.json();
+    var rows = data.logs || data.items || data.rows || [];
+    var total = data.total || rows.length;
+    var totalPages = data.pages || Math.ceil(total / perPage);
+    currentPage = data.current_page || page;
+
+    renderAudit(rows);
+    renderPagination(totalPages);
+    document.getElementById('auditCount').textContent = total + ' ta yozuv';
+  } catch (e) {
+    document.getElementById('auditTableBody').innerHTML =
+      '<tr><td colspan="8" class="text-center text-danger py-4"><i class="fas fa-exclamation-triangle me-1"></i>Yuklashda xatolik yuz berdi</td></tr>';
+  }
+}
+
+function renderAudit(rows) {
+  var tbody = document.getElementById('auditTableBody');
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4"><i class="fas fa-inbox me-1"></i>Ma\'lumot topilmadi</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(function(r) {
+    var date = r.created_at ? new Date(r.created_at).toLocaleString('uz-UZ') : '—';
+    var userName = (r.user && r.user.full_name) ? r.user.full_name : (r.user && r.user.username) ? r.user.username : (r.user_id || '—');
+    var badgeClass = ACTION_COLORS[r.action] || 'bg-secondary';
+    var label = ACTION_LABELS[r.action] || r.action;
+    var entityType = r.entity_type || '—';
+    var entityId = r.entity_id || '—';
+    var ip = r.ip_address || '—';
+    var oldVal = r.old_value;
+    var newVal = r.new_value;
+    var oldCell = formatValue(oldVal);
+    var newCell = formatValue(newVal);
+
+    return '<tr>' +
+      '<td class="text-nowrap small">' + date + '</td>' +
+      '<td>' + escapeHtml(userName) + '</td>' +
+      '<td><span class="badge ' + badgeClass + '">' + escapeHtml(label) + '</span></td>' +
+      '<td><span class="badge bg-light text-dark">' + escapeHtml(entityType) + '</span></td>' +
+      '<td class="text-center">' + escapeHtml(String(entityId)) + '</td>' +
+      '<td class="small text-muted">' + escapeHtml(ip) + '</td>' +
+      '<td>' + oldCell + '</td>' +
+      '<td>' + newCell + '</td>' +
+      '</tr>';
+  }).join('');
+}
+
+function formatValue(val) {
+  if (val === null || val === undefined || val === '') {
+    return '<span class="text-muted">—</span>';
+  }
+  var str = typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val);
+  var short = str.length > 80 ? str.substring(0, 80) + '...' : str;
+  var id = 'val_' + Math.random().toString(36).substr(2, 9);
+  return '<div>' +
+    '<code class="small d-inline-block text-truncate" style="max-width:180px;" title="' + escapeHtml(str) + '">' +
+    escapeHtml(short) + '</code>' +
+    (str.length > 80 ? ' <a href="#" class="small" data-bs-toggle="collapse" data-bs-target="#' + id + '" onclick="return false;"><i class="fas fa-expand-alt"></i></a>' +
+    '<div class="collapse mt-1" id="' + id + '"><pre class="small bg-light p-2 rounded mb-0" style="max-width:350px;white-space:pre-wrap;word-break:break-all;">' + escapeHtml(str) + '</pre></div>' : '') +
+    '</div>';
+}
+
+function renderPagination(totalPages) {
+  var ul = document.getElementById('auditPagination');
+  if (totalPages <= 1) { ul.innerHTML = ''; return; }
+
+  var html = '<li class="page-item ' + (currentPage === 1 ? 'disabled' : '') + '">' +
+    '<a class="page-link" href="#" onclick="loadAudit(' + (currentPage - 1) + ');return false;">&laquo;</a></li>';
+
+  var start = Math.max(1, currentPage - 3);
+  var end = Math.min(totalPages, currentPage + 3);
+  for (var i = start; i <= end; i++) {
+    html += '<li class="page-item ' + (i === currentPage ? 'active' : '') + '">' +
+      '<a class="page-link" href="#" onclick="loadAudit(' + i + ');return false;">' + i + '</a></li>';
+  }
+
+  html += '<li class="page-item ' + (currentPage === totalPages ? 'disabled' : '') + '">' +
+    '<a class="page-link" href="#" onclick="loadAudit(' + (currentPage + 1) + ');return false;">&raquo;</a></li>';
+  ul.innerHTML = html;
+}
+
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  var div = document.createElement('div');
+  div.textContent = String(str);
+  return div.innerHTML;
+}
+
+document.getElementById('btnFilter').addEventListener('click', function() { loadAudit(1); });
+
+loadUsers();
+loadAudit(1);
+</script>
+{% endblock %}

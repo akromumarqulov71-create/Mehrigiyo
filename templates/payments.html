@@ -1,0 +1,450 @@
+{% extends "base.html" %}
+
+{% block title %}To'lovlar — Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">To'lovlar</li>{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0"><i class="fas fa-credit-card me-2"></i>To'lovlar</h2>
+        <button class="btn btn-success" onclick="openNewPaymentModal()">
+            <i class="fas fa-plus me-1"></i>Yangi to'lov
+        </button>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label"><i class="far fa-calendar-alt me-1"></i>Boshlang'ich sana</label>
+                    <input type="date" class="form-control" id="date_from">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label"><i class="far fa-calendar-alt me-1"></i>Tugash sanasi</label>
+                    <input type="date" class="form-control" id="date_to">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label"><i class="fas fa-credit-card me-1"></i>To'lov usuli</label>
+                    <select class="form-select" id="payment_method_filter">
+                        <option value="">Barchasi</option>
+                        <option value="naqd">Naqd</option>
+                        <option value="uzcard">UzCard</option>
+                        <option value="humo">Humo</option>
+                        <option value="click">Click</option>
+                        <option value="payme">Payme</option>
+                        <option value="bank">Bank o'tkazmasi</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-primary w-100" onclick="loadPayments()">
+                        <i class="fas fa-search me-1"></i>Qidirish
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle" id="paymentsTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Kvitansiya</th>
+                            <th>Bemor</th>
+                            <th>Summa</th>
+                            <th>To'lov usuli</th>
+                            <th>Holat</th>
+                            <th>Sana</th>
+                            <th class="text-center">Amallar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="paymentsBody"></tbody>
+                </table>
+            </div>
+
+            <nav class="mt-3" id="paginationNav" style="display:none;">
+                <ul class="pagination justify-content-center" id="pagination"></ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="newPaymentModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-plus-circle me-2"></i>Yangi to'lov</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="paymentForm" onsubmit="submitPayment(event)">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Bemor *</label>
+                        <input type="text" class="form-control" id="patient_search" placeholder="Ism, telefon yoki ID kiriting..." autocomplete="off" oninput="onPatientSearchInput()">
+                        <div id="patientResults" class="list-group mt-1" style="display:none; max-height:200px; overflow-y:auto; position:absolute; z-index:1055; width:calc(100% - 2rem);"></div>
+                        <input type="hidden" id="patient_id">
+                        <input type="hidden" id="patient_name">
+                        <div id="selectedPatient" class="mt-2" style="display:none;">
+                            <span class="badge bg-success fs-6" id="selectedPatientBadge"></span>
+                            <button type="button" class="btn btn-sm btn-outline-danger ms-1" onclick="clearSelectedPatient()"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Summa (so'm) *</label>
+                        <input type="number" class="form-control" id="payment_amount" min="0" step="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">To'lov usuli *</label>
+                        <select class="form-select" id="payment_method" required>
+                            <option value="naqd">Naqd</option>
+                            <option value="uzcard">UzCard</option>
+                            <option value="humo">Humo</option>
+                            <option value="click">Click</option>
+                            <option value="payme">Payme</option>
+                            <option value="bank">Bank o'tkazmasi</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Izoh</label>
+                        <textarea class="form-control" id="payment_description" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Navbat (ixtiyoriy)</label>
+                        <select class="form-select" id="queue_select">
+                            <option value="">Tanlanmagan</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Bekor qilish</button>
+                    <button type="submit" class="btn btn-success" id="submitPaymentBtn">
+                        <i class="fas fa-save me-1"></i>Saqlash
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="qrModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-qrcode me-2"></i>QR Kod</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center">
+                <div id="qrCodeContainer" class="mb-3"></div>
+                <p class="text-muted mb-0" id="qrPatientName"></p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentPage = 1;
+let searchTimeout;
+
+function getMethodBadge(method) {
+    const m = {
+        'naqd': ['success', 'Naqd'],
+        'uzcard': ['primary', 'UzCard'],
+        'humo': ['info', 'Humo'],
+        'click': ['warning text-dark', 'Click'],
+        'payme': ['danger', 'Payme'],
+        'bank': ['secondary', 'Bank']
+    };
+    const [cls, label] = m[method] || ['secondary', method];
+    return `<span class="badge bg-${cls}">${label}</span>`;
+}
+
+function getStatusBadge(status) {
+    if (status === 'tolangan') return '<span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>To\'langan</span>';
+    if (status === 'qaytarildi') return '<span class="badge bg-danger"><i class="fas fa-undo-alt me-1"></i>Qaytarilgan</span>';
+    return `<span class="badge bg-secondary">${status}</span>`;
+}
+
+async function loadPayments(page) {
+    page = page || currentPage;
+    currentPage = page;
+
+    const dateFrom = document.getElementById('date_from').value;
+    const dateTo = document.getElementById('date_to').value;
+    const method = document.getElementById('payment_method_filter').value;
+
+    let url = `/api/payments?page=${page}&per_page=25`;
+    if (dateFrom) url += `&date_from=${dateFrom}`;
+    if (dateTo) url += `&date_to=${dateTo}`;
+    if (method) url += `&method=${method}`;
+
+    try {
+        const res = await fetch(url, { headers: { 'X-CSRFToken': getCsrfToken() } });
+        const data = await res.json();
+        const tbody = document.getElementById('paymentsBody');
+        tbody.innerHTML = '';
+
+        if (!data.payments || data.payments.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">To\'lovlar topilmadi</td></tr>';
+            document.getElementById('paginationNav').style.display = 'none';
+            return;
+        }
+
+        data.payments.forEach(p => {
+            const patientName = p.patient_name || p.patient_full_name || 'Noma\'lum';
+            const patientId = p.patient_id;
+            const actions = [
+                `<a class="btn btn-outline-primary btn-sm" href="/api/receipt/${p.id}" target="_blank" title="Kvitansiyani ko'rish"><i class="fas fa-file-pdf"></i></a>`
+            ];
+
+            {% if current_user.role in ROLE_EGA_ADMIN %}
+            if (p.status === 'tolangan') {
+                actions.push(`<button class="btn btn-outline-warning btn-sm" onclick="refundPayment(${p.id})" title="Qaytarish"><i class="fas fa-undo"></i></button>`);
+            }
+            {% endif %}
+
+            actions.push(`<button class="btn btn-outline-info btn-sm" onclick="showQRCode(${patientId}, '${escapeJs(patientName)}')" title="QR kod"><i class="fas fa-qrcode"></i></button>`);
+
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><code>${escHtml(p.receipt_number || '-')}</code></td>
+                <td><strong>${escHtml(patientName)}</strong></td>
+                <td class="fw-bold text-success">${formatCurrency(p.amount)}</td>
+                <td>${getMethodBadge(p.payment_method)}</td>
+                <td>${getStatusBadge(p.status)}</td>
+                <td class="text-nowrap">${formatDate(p.created_at)}</td>
+                <td class="text-center"><div class="btn-group btn-group-sm">${actions.join('')}</div></td>
+            `;
+            tbody.appendChild(row);
+        });
+
+        renderPagination(data.total, data.pages, data.current_page);
+    } catch (err) {
+        console.error('loadPayments error:', err);
+        Swal.fire('Xatolik', 'To\'lovlarni yuklashda xatolik yuz berdi', 'error');
+    }
+}
+
+function renderPagination(total, pages, current) {
+    const nav = document.getElementById('paginationNav');
+    const ul = document.getElementById('pagination');
+    ul.innerHTML = '';
+
+    if (pages <= 1) { nav.style.display = 'none'; return; }
+
+    nav.style.display = 'block';
+
+    const prev = document.createElement('li');
+    prev.className = `page-item ${current <= 1 ? 'disabled' : ''}`;
+    prev.innerHTML = `<a class="page-link" href="#"><i class="fas fa-chevron-left"></i></a>`;
+    prev.onclick = e => { e.preventDefault(); if (current > 1) loadPayments(current - 1); };
+    ul.appendChild(prev);
+
+    for (let i = 1; i <= pages; i++) {
+        const li = document.createElement('li');
+        li.className = `page-item ${i === current ? 'active' : ''}`;
+        li.innerHTML = `<a class="page-link" href="#">${i}</a>`;
+        li.onclick = e => { e.preventDefault(); loadPayments(i); };
+        ul.appendChild(li);
+    }
+
+    const next = document.createElement('li');
+    next.className = `page-item ${current >= pages ? 'disabled' : ''}`;
+    next.innerHTML = `<a class="page-link" href="#"><i class="fas fa-chevron-right"></i></a>`;
+    next.onclick = e => { e.preventDefault(); if (current < pages) loadPayments(current + 1); };
+    ul.appendChild(next);
+}
+
+async function loadQueues() {
+    try {
+        const res = await fetch('/api/queue?status=kutmoqda', { headers: { 'X-CSRFToken': getCsrfToken() } });
+        const data = await res.json();
+        const select = document.getElementById('queue_select');
+        select.innerHTML = '<option value="">Tanlanmagan</option>';
+        if (data.queues) {
+            data.queues.forEach(q => {
+                const label = `#${q.queue_number} — ${q.patient || ''} | ${q.doctor || ''} | ${q.service || ''}`;
+                select.innerHTML += `<option value="${q.id}">${escHtml(label)}</option>`;
+            });
+        }
+    } catch (err) {
+        console.error('loadQueues error:', err);
+    }
+}
+
+function openNewPaymentModal() {
+    document.getElementById('paymentForm').reset();
+    document.getElementById('patient_id').value = '';
+    document.getElementById('patient_name').value = '';
+    document.getElementById('selectedPatient').style.display = 'none';
+    document.getElementById('patientResults').style.display = 'none';
+    loadQueues();
+    new bootstrap.Modal(document.getElementById('newPaymentModal')).show();
+}
+
+function onPatientSearchInput() {
+    clearTimeout(searchTimeout);
+    const query = document.getElementById('patient_search').value.trim();
+    const results = document.getElementById('patientResults');
+
+    if (query.length < 2) {
+        results.style.display = 'none';
+        return;
+    }
+
+    searchTimeout = setTimeout(async () => {
+        try {
+            const res = await fetch(`/api/patients?search=${encodeURIComponent(query)}`, {
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            });
+            const data = await res.json();
+            results.innerHTML = '';
+            results.style.display = 'block';
+
+            if (!data.patients || data.patients.length === 0) {
+                results.innerHTML = '<div class="list-group-item text-muted">Bemor topilmadi</div>';
+                return;
+            }
+
+            data.patients.slice(0, 10).forEach(p => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'list-group-item list-group-item-action';
+                btn.innerHTML = `<strong>${escHtml(p.full_name || '')}</strong><br><small class="text-muted">${escHtml(p.phone || '')}</small>`;
+                btn.onclick = () => selectPatient(p.id, p.full_name || '', p.phone || '');
+                results.appendChild(btn);
+            });
+        } catch (err) {
+            console.error('searchPatients error:', err);
+        }
+    }, 300);
+}
+
+function selectPatient(id, name, phone) {
+    document.getElementById('patient_id').value = id;
+    document.getElementById('patient_name').value = name;
+    document.getElementById('selectedPatient').style.display = 'block';
+    document.getElementById('selectedPatientBadge').textContent = `${name}${phone ? ' (' + phone + ')' : ''}`;
+    document.getElementById('patientResults').style.display = 'none';
+    document.getElementById('patient_search').value = '';
+}
+
+function clearSelectedPatient() {
+    document.getElementById('patient_id').value = '';
+    document.getElementById('patient_name').value = '';
+    document.getElementById('selectedPatient').style.display = 'none';
+    document.getElementById('patient_search').focus();
+}
+
+async function submitPayment(event) {
+    event.preventDefault();
+    const patientId = document.getElementById('patient_id').value;
+    if (!patientId) {
+        Swal.fire('Ogohlantirish', 'Bemorni tanlang', 'warning');
+        return;
+    }
+
+    const btn = document.getElementById('submitPaymentBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Yuklanmoqda...';
+
+    try {
+        const res = await fetch('/api/payments', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCsrfToken()
+            },
+            body: JSON.stringify({
+                patient_id: parseInt(patientId),
+                amount: parseFloat(document.getElementById('payment_amount').value),
+                payment_method: document.getElementById('payment_method').value,
+                description: document.getElementById('payment_description').value,
+                queue_id: document.getElementById('queue_select').value || null
+            })
+        });
+
+        const data = await res.json();
+        if (res.ok) {
+            bootstrap.Modal.getInstance(document.getElementById('newPaymentModal')).hide();
+            Swal.fire('Muvaffaqiyatli!', 'To\'lov qo\'shildi', 'success');
+            loadPayments();
+        } else {
+            Swal.fire('Xatolik', data.error || 'Xatolik yuz berdi', 'error');
+        }
+    } catch (err) {
+        Swal.fire('Xatolik', 'Server bilan bog\'lanishda xatolik', 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save me-1"></i>Saqlash';
+    }
+}
+
+async function refundPayment(id) {
+    const result = await Swal.fire({
+        title: 'Qaytarishni tasdiqlaysizmi?',
+        text: 'Bu amal ortga qaytarib bo\'lmaydi',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Ha, qaytarish',
+        cancelButtonText: 'Yo\'q'
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+        const res = await fetch(`/api/payments/${id}/refund`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        const data = await res.json();
+        if (res.ok) {
+            Swal.fire('Qaytarildi!', 'To\'lov qaytarildi', 'success');
+            loadPayments();
+        } else {
+            Swal.fire('Xatolik', data.error || 'Qaytarishda xatolik', 'error');
+        }
+    } catch (err) {
+        Swal.fire('Xatolik', 'Server xatoligi', 'error');
+    }
+}
+
+async function showQRCode(patientId, patientName) {
+    try {
+        const res = await fetch(`/api/qr/${patientId}`, {
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        });
+        const data = await res.json();
+        if (data.qr) {
+            document.getElementById('qrCodeContainer').innerHTML = `<img src="${data.qr}" alt="QR Code" class="img-fluid" style="max-width:250px;">`;
+            document.getElementById('qrPatientName').textContent = patientName || '';
+            new bootstrap.Modal(document.getElementById('qrModal')).show();
+        } else {
+            Swal.fire('Xatolik', 'QR kod topilmadi', 'error');
+        }
+    } catch (err) {
+        Swal.fire('Xatolik', 'QR kodni yuklashda xatolik', 'error');
+    }
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+}
+
+function escapeJs(str) {
+    if (!str) return '';
+    return str.replace(/'/g, "\\'").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    loadPayments(1);
+});
+</script>
+{% endblock %}

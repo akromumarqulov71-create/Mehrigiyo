@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+
+{% block title %}Tibbiy karta — Mehrigiyo Denov{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="row align-items-center">
+        <div class="col-md-1 text-center">
+          <div class="bg-primary text-white rounded-circle d-inline-flex align-items-center justify-content-center" style="width:64px;height:64px;font-size:1.5rem;">
+            <i class="fas fa-user"></i>
+          </div>
+        </div>
+        <div class="col-md-8">
+          <h4 class="mb-1">{{ patient.full_name }}</h4>
+          <div class="text-muted small d-flex flex-wrap gap-3">
+            <span><i class="fas fa-id-card me-1"></i>ID: {{ patient.patient_id|default:patient.id }}</span>
+            <span><i class="fas fa-phone me-1"></i>{{ patient.phone|default:"—" }}</span>
+            <span><i class="fas fa-venus-mars me-1"></i>{{ patient.gender|default:"—" }}</span>
+            <span><i class="fas fa-birthday-cake me-1"></i><span id="patientAge"></span> yosh</span>
+            <span><i class="fas fa-tint me-1"></i>{{ patient.blood_type|default:"—" }}</span>
+          </div>
+        </div>
+        <div class="col-md-3 text-end">
+          <span class="badge bg-secondary fs-6">Tibbiy karta</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <div class="card shadow-sm">
+        <div class="card-header bg-success text-white">
+          <h6 class="mb-0"><i class="fas fa-plus-circle me-2"></i>Yangi yozuv</h6>
+        </div>
+        <div class="card-body">
+          <form id="recordForm">
+            <input type="hidden" id="recordId">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Tashxis <span class="text-danger">*</span></label>
+              <textarea class="form-control" id="diagnosis" rows="2" placeholder="Tashxisni kiriting..." required></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Simptomlar</label>
+              <textarea class="form-control" id="symptoms" rows="2" placeholder="Simptomlarni kiriting..."></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Davolash</label>
+              <textarea class="form-control" id="treatment" rows="3" placeholder="Davolash rejasini kiriting..."></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Retsept</label>
+              <textarea class="form-control" id="prescription" rows="2" placeholder="Dori-darmon retseptini kiriting..."></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Eslatmalar</label>
+              <textarea class="form-control" id="notes" rows="2" placeholder="Qo'shimcha eslatmalar..."></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Oldingi klinikalar</label>
+              <textarea class="form-control" id="previous_clinics" rows="2" placeholder="Oldingi klinikalar..."></textarea>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Allergiya haqida</label>
+              <textarea class="form-control" id="allergies_notes" rows="2" placeholder="Allergiyalar..."></textarea>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary" id="btnSave">
+                <i class="fas fa-save me-1"></i>Saqlash
+              </button>
+              <button type="button" class="btn btn-outline-secondary" id="btnReset">
+                <i class="fas fa-eraser me-1"></i>Tozalash
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card shadow-sm">
+        <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+          <h6 class="mb-0"><i class="fas fa-history me-2"></i>Tarix</h6>
+          <span class="badge bg-light text-dark" id="recordCount">0</span>
+        </div>
+        <div class="card-body" style="max-height: 700px; overflow-y: auto;">
+          <div id="historyList">
+            <div class="text-center text-muted py-4"><i class="fas fa-spinner fa-spin me-2"></i>Yuklanmoqda...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+  const patientId = window.location.pathname.split('/').pop();
+  let currentRecordId = null;
+  let records = [];
+
+  const el = (id) => document.getElementById(id);
+
+  function escHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  const birthDate = '{{ patient.birth_date|default:"" }}';
+  if (birthDate) {
+    const bd = new Date(birthDate);
+    const now = new Date();
+    let age = now.getFullYear() - bd.getFullYear();
+    const m = now.getMonth() - bd.getMonth();
+    if (m < 0 || (m === 0 && now.getDate() < bd.getDate())) age--;
+    el('patientAge').textContent = age;
+  }
+
+  async function loadRecords() {
+    if (!patientId) return;
+    try {
+      const res = await fetch('/api/medical/' + patientId);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      records = data.records || [];
+      renderHistory();
+    } catch (e) {
+      el('historyList').innerHTML = '<div class="text-center text-danger py-3"><i class="fas fa-exclamation-triangle me-2"></i>Yuklashda xatolik</div>';
+    }
+  }
+
+  function renderHistory() {
+    el('recordCount').textContent = records.length;
+    if (!records.length) {
+      el('historyList').innerHTML = '<div class="text-center text-muted py-4"><i class="fas fa-folder-open me-2"></i>Hali yozuvlar mavjud emas</div>';
+      return;
+    }
+    el('historyList').innerHTML = records.map((r, i) => {
+      const date = r.created_at ? new Date(r.created_at).toLocaleDateString('uz-UZ') : '—';
+      const doctorName = r.doctor ? (r.doctor.full_name || r.doctor.name || 'Shifokor') : (r.doctor_id || 'Shifokor');
+      return `
+      <div class="accordion mb-3" id="acc${i}">
+        <div class="accordion-item">
+          <h2 class="accordion-header">
+            <button class="accordion-button ${i > 0 ? 'collapsed' : ''}" type="button" data-bs-toggle="collapse" data-bs-target="#collapse${i}">
+              <div class="d-flex justify-content-between w-100 me-3">
+                <span><strong>${escHtml(r.diagnosis) || 'Tashxis ko\'rsatilmagan'}</strong></span>
+                <small class="text-muted">${date}</small>
+              </div>
+            </button>
+          </h2>
+          <div id="collapse${i}" class="accordion-collapse collapse ${i === 0 ? 'show' : ''}" data-bs-parent="#acc${i}">
+            <div class="accordion-body">
+              <div class="mb-2"><i class="fas fa-user-md me-2 text-primary"></i><strong>Shifokor:</strong> ${escHtml(doctorName)}</div>
+              ${r.symptoms ? '<div class="mb-2"><i class="fas fa-procedures me-2 text-warning"></i><strong>Simptomlar:</strong> ' + escHtml(r.symptoms) + '</div>' : ''}
+              ${r.treatment ? '<div class="mb-2"><i class="fas fa-medkit me-2 text-success"></i><strong>Davolash:</strong> ' + escHtml(r.treatment) + '</div>' : ''}
+              ${r.prescription ? '<div class="mb-2"><i class="fas fa-prescription me-2 text-info"></i><strong>Retsept:</strong><br><pre class="bg-light p-2 rounded mb-0" style="white-space:pre-wrap;">' + escHtml(r.prescription) + '</pre></div>' : ''}
+              ${r.notes ? '<div class="mb-2"><i class="fas fa-sticky-note me-2 text-secondary"></i><strong>Eslatmalar:</strong> ' + escHtml(r.notes) + '</div>' : ''}
+              ${r.previous_clinics ? '<div class="mb-2"><i class="fas fa-hospital me-2 text-secondary"></i><strong>Oldingi klinikalar:</strong> ' + escHtml(r.previous_clinics) + '</div>' : ''}
+              ${r.allergies_notes ? '<div class="mb-2"><i class="fas fa-allergies me-2 text-danger"></i><strong>Allergiya:</strong> ' + escHtml(r.allergies_notes) + '</div>' : ''}
+              <div class="mt-3">
+                <button class="btn btn-sm btn-outline-primary" onclick="window.__editRecord(${r.id})"><i class="fas fa-edit me-1"></i>Tahrirlash</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  window.__editRecord = function(recordId) {
+    const r = records.find(rec => rec.id === recordId);
+    if (!r) return;
+    currentRecordId = r.id;
+    el('recordId').value = r.id;
+    el('diagnosis').value = r.diagnosis || '';
+    el('symptoms').value = r.symptoms || '';
+    el('treatment').value = r.treatment || '';
+    el('prescription').value = r.prescription || '';
+    el('notes').value = r.notes || '';
+    el('previous_clinics').value = r.previous_clinics || '';
+    el('allergies_notes').value = r.allergies_notes || '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  el('recordForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const diagnosis = el('diagnosis').value.trim();
+    if (!diagnosis) {
+      Swal.fire('Ogohlantirish', 'Tashxis kiritish shart', 'warning');
+      return;
+    }
+
+    const payload = {
+      patient_id: patientId,
+      diagnosis: diagnosis,
+      symptoms: el('symptoms').value,
+      treatment: el('treatment').value,
+      prescription: el('prescription').value,
+      notes: el('notes').value,
+      previous_clinics: el('previous_clinics').value,
+      allergies_notes: el('allergies_notes').value
+    };
+
+    try {
+      const id = el('recordId').value;
+      const method = id ? 'PUT' : 'POST';
+      const url = id ? '/api/medical/' + id : '/api/medical';
+      const res = await fetch(url, {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error();
+      Swal.fire({ icon: 'success', title: id ? 'Yangilandi!' : 'Saqlandi!', timer: 1200, showConfirmButton: false });
+      resetForm();
+      loadRecords();
+    } catch (e) {
+      Swal.fire('Xatolik', 'Saqlashda xatolik yuz berdi', 'error');
+    }
+  });
+
+  el('btnReset').addEventListener('click', resetForm);
+
+  function resetForm() {
+    currentRecordId = null;
+    el('recordId').value = '';
+    el('recordForm').reset();
+  }
+
+  loadRecords();
+})();
+</script>
+{% endblock %}

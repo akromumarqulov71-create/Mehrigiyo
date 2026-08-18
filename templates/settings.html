@@ -1,0 +1,527 @@
+{% extends "base.html" %}
+
+{% block title %}Sozlamalar - Mehrigiyo Denov{% endblock %}
+{% block breadcrumb %}<li class="breadcrumb-item active">Sozlamalar</li>{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h4 class="mb-1"><i class="fas fa-cog me-2"></i>Sozlamalar</h4>
+            <small class="text-muted">Tizim va brending sozlamalari</small>
+        </div>
+        <button class="btn btn-success" id="btnSaveSettings" onclick="saveSettings()">
+            <i class="fas fa-save me-1"></i>Saqlash
+        </button>
+    </div>
+
+    <ul class="nav nav-tabs" id="settingsTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabSystem" type="button">
+                <i class="fas fa-sliders-h me-1"></i>Tizim
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabBranding" type="button">
+                <i class="fas fa-palette me-1"></i>Brending
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabSecurity" type="button">
+                <i class="fas fa-shield-alt me-1"></i>Xavfsizlik
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content border border-top-0 rounded-bottom p-4 bg-white" id="settingsTabContent">
+
+        <!-- ==================== TIZIM ==================== -->
+        <div class="tab-pane fade show active" id="tabSystem" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <h6 class="border-bottom pb-2 text-primary"><i class="fas fa-globe me-1"></i>Umumiy sozlamalar</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Valyuta</label>
+                        <select class="form-select" id="currency">
+                            <option value="UZS">UZS - O'zbek so'mi</option>
+                            <option value="USD">USD - AQSH dollari</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Til</label>
+                        <select class="form-select" id="language">
+                            <option value="uz">O'zbek</option>
+                            <option value="ru">Русский</option>
+                            <option value="en">English</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Sana formati</label>
+                        <select class="form-select" id="date_format">
+                            <option value="DD.MM.YYYY">DD.MM.YYYY</option>
+                            <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                            <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                            <option value="DD/MM/YYYY">DD/MM/YYYY</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Klinikа nomi</label>
+                        <input type="text" class="form-control" id="clinic_name" placeholder="Mehrigiyo Denov">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Klinikа telefoni</label>
+                        <input type="text" class="form-control" id="clinic_phone" placeholder="+998 XX XXX XX XX">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Klinikа manzili</label>
+                        <input type="text" class="form-control" id="clinic_address" placeholder="Manzil">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Ish vaqti</label>
+                        <input type="text" class="form-control" id="working_hours" placeholder="09:00 - 18:00">
+                    </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="dark_mode">
+                        <label class="form-check-label" for="dark_mode">Qorong'u rejim (Dark mode)</label>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <h6 class="border-bottom pb-2 text-primary"><i class="fas fa-print me-1"></i>Chop etish va dizayn</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Chek dizayni</label>
+                        <select class="form-select" id="receipt_design">
+                            <option value="standard">Standart</option>
+                            <option value="modern">Zamonaviy</option>
+                            <option value="minimal">Minimalist</option>
+                            <option value="classic">Klassik</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Printer nomi</label>
+                        <input type="text" class="form-control" id="printer_name" placeholder="Printer nomi">
+                    </div>
+
+                    <h6 class="border-bottom pb-2 text-primary mt-4"><i class="fas fa-envelope me-1"></i>SMTP sozlamalari</h6>
+                    <div class="mb-3">
+                        <label class="form-label">SMTP server</label>
+                        <input type="text" class="form-control" id="smtp_server" placeholder="smtp.gmail.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">SMTP port</label>
+                        <input type="text" class="form-control" id="smtp_port" placeholder="587">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">SMTP foydalanuvchi nomi</label>
+                        <input type="text" class="form-control" id="smtp_username" placeholder="email@example.com">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">SMTP parol</label>
+                        <input type="password" class="form-control" id="smtp_password" placeholder="••••••••">
+                    </div>
+
+                    <h6 class="border-bottom pb-2 text-primary mt-4"><i class="fas fa-sms me-1"></i>SMS sozlamalari</h6>
+                    <div class="mb-3">
+                        <label class="form-label">SMS provayder</label>
+                        <select class="form-select" id="sms_provider">
+                            <option value="">Tanlang...</option>
+                            <option value="eskiz">Eskiz.uz</option>
+                            <option value="playmobile">Play Mobile</option>
+                            <option value="smsuz">Sms.uz</option>
+                            <option value="other">Boshqa</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">SMS API kalit</label>
+                        <input type="password" class="form-control" id="sms_api_key" placeholder="API kalit">
+                    </div>
+
+                    <h6 class="border-bottom pb-2 text-primary mt-4"><i class="fab fa-telegram me-1"></i>Telegram bot</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Telegram bot token</label>
+                        <input type="password" class="form-control" id="telegram_bot_token" placeholder="Bot tokeni">
+                    </div>
+
+                    <h6 class="border-bottom pb-2 text-primary mt-4"><i class="fas fa-database me-1"></i>Avtomatik zaxira</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Zaxira vaqti</label>
+                        <input type="time" class="form-control" id="backup_time">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== BRENDING ==================== -->
+        <div class="tab-pane fade" id="tabBranding" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <h6 class="border-bottom pb-2 text-primary"><i class="fas fa-hospital me-1"></i>Klinikа ma'lumotlari</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Klinikа nomi (Brending)</label>
+                        <input type="text" class="form-control" id="branding_clinic_name" placeholder="Mehrigiyo Denov">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Telefon raqami</label>
+                        <input type="text" class="form-control" id="branding_phone" placeholder="+998 XX XXX XX XX">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Telegram</label>
+                        <input type="text" class="form-control" id="branding_telegram" placeholder="@username yoki havola">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Instagram</label>
+                        <input type="text" class="form-control" id="branding_instagram" placeholder="@username yoki havola">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Facebook</label>
+                        <input type="text" class="form-control" id="branding_facebook" placeholder="Havola">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Manzil</label>
+                        <input type="text" class="form-control" id="branding_address" placeholder="To'liq manzil">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Ish vaqti (Brending)</label>
+                        <input type="text" class="form-control" id="branding_working_hours" placeholder="09:00 - 18:00">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Chek pastki matni</label>
+                        <textarea class="form-control" id="branding_footer_text" rows="3" placeholder="Chek oxiridagi matn..."></textarea>
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <h6 class="border-bottom pb-2 text-primary"><i class="fas fa-image me-1"></i>Logo yuklash</h6>
+                    <div class="mb-3">
+                        <label for="logoUpload" class="form-label">Logo rasmi</label>
+                        <input type="file" class="form-control" id="logoUpload" accept="image/*" onchange="previewLogo(event)">
+                        <div class="form-text">PNG, JPG yoki SVG. Maksimal 2 MB.</div>
+                    </div>
+                    <div id="logoPreviewWrapper" class="text-center p-4 border rounded bg-light" style="display:none;">
+                        <img id="logoPreview" src="" alt="Logo preview" style="max-height: 150px; max-width: 100%;">
+                        <br>
+                        <button type="button" class="btn btn-sm btn-outline-danger mt-2" onclick="removeLogo()">
+                            <i class="fas fa-trash me-1"></i>O'chirish
+                        </button>
+                    </div>
+                    <div id="logoPlaceholder" class="text-center p-5 border-2 border-dashed rounded bg-light text-muted">
+                        <i class="fas fa-cloud-upload-alt fa-3x mb-2"></i>
+                        <p>Logoni yuklash uchun bosing</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== XAVFSIZLIK ==================== -->
+        <div class="tab-pane fade" id="tabSecurity" role="tabpanel">
+            <div class="row g-4">
+                <div class="col-lg-6">
+                    <h6 class="border-bottom pb-2 text-danger"><i class="fas fa-key me-1"></i>Parolni o'zgartirish</h6>
+                    <div class="mb-3">
+                        <label class="form-label">Joriy parol</label>
+                        <input type="password" class="form-control" id="current_password" placeholder="Joriy parol">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Yangi parol</label>
+                        <input type="password" class="form-control" id="new_password" placeholder="Yangi parol">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Parolni tasdiqlash</label>
+                        <input type="password" class="form-control" id="confirm_password" placeholder="Parolni qaytadan kiriting">
+                    </div>
+                    <button class="btn btn-warning" onclick="changePassword()">
+                        <i class="fas fa-sync me-1"></i>Parolni o'zgartirish
+                    </button>
+                </div>
+
+                <div class="col-lg-6">
+                    <h6 class="border-bottom pb-2 text-danger"><i class="fas fa-info-circle me-1"></i>Ma'lumot</h6>
+                    <div class="alert alert-info">
+                        <p class="mb-1"><strong>Xavfsizlik sozlamalari</strong></p>
+                        <p class="mb-0">Bu yerda parolni o'zgartirish va boshqa xavfsizlik sozlamalari joylashadi. Tez orada to'liq funksional qo'shiladi.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="settingsLoader" class="position-fixed top-0 start-0 w-100 h-100 d-flex justify-content-center align-items-center bg-white bg-opacity-75" style="z-index:9999; display:none;">
+    <div class="spinner-border text-success" role="status">
+        <span class="visually-hidden">Yuklanmoqda...</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentLogoFile = null;
+let logoRemoved = false;
+
+document.addEventListener('DOMContentLoaded', function () {
+    loadSettings();
+    applyDarkMode();
+});
+
+function applyDarkMode() {
+    const isDark = localStorage.getItem('dark_mode') === 'true';
+    document.body.classList.toggle('dark-mode', isDark);
+}
+
+function loadSettings() {
+    const loader = document.getElementById('settingsLoader');
+    loader.style.display = 'flex';
+
+    var controller = new AbortController();
+    var timeoutId = setTimeout(function() { controller.abort(); }, 10000);
+
+    fetch('/api/settings', {
+        method: 'GET',
+        headers: {
+            'X-CSRFToken': getCsrfToken(),
+            'Accept': 'application/json'
+        },
+        signal: controller.signal
+    })
+    .then(function(res) {
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error('Xatolik yuz berdi');
+        return res.json();
+    })
+    .then(function(data) {
+        var s = data.settings || {};
+        var b = data.branding || {};
+
+        document.getElementById('currency').value = s.currency || 'UZS';
+        document.getElementById('language').value = s.language || 'uz';
+        document.getElementById('date_format').value = s.date_format || 'DD.MM.YYYY';
+        document.getElementById('clinic_name').value = s.clinic_name || '';
+        document.getElementById('clinic_phone').value = s.clinic_phone || '';
+        document.getElementById('clinic_address').value = s.clinic_address || '';
+        document.getElementById('working_hours').value = s.working_hours || '';
+        document.getElementById('dark_mode').checked = s.dark_mode || false;
+        document.getElementById('receipt_design').value = s.receipt_design || 'standard';
+        document.getElementById('printer_name').value = s.printer_name || '';
+        document.getElementById('smtp_server').value = s.smtp_server || '';
+        document.getElementById('smtp_port').value = s.smtp_port || '';
+        document.getElementById('smtp_username').value = s.smtp_username || '';
+        document.getElementById('sms_provider').value = s.sms_provider || '';
+        document.getElementById('telegram_bot_token').value = s.telegram_bot_token || '';
+        document.getElementById('backup_time').value = s.backup_time || '';
+
+        document.getElementById('branding_clinic_name').value = b.clinic_name || '';
+        document.getElementById('branding_phone').value = b.phone || '';
+        document.getElementById('branding_telegram').value = b.telegram || '';
+        document.getElementById('branding_instagram').value = b.instagram || '';
+        document.getElementById('branding_facebook').value = b.facebook || '';
+        document.getElementById('branding_address').value = b.address || '';
+        document.getElementById('branding_working_hours').value = b.working_hours || '';
+        document.getElementById('branding_footer_text').value = b.footer_text || '';
+
+        if (b.logo) {
+            document.getElementById('logoPreview').src = '/' + b.logo;
+            document.getElementById('logoPreviewWrapper').style.display = 'block';
+            document.getElementById('logoPlaceholder').style.display = 'none';
+        }
+    })
+    .catch(function(err) {
+        clearTimeout(timeoutId);
+        var msg = err.name === 'AbortError' ? 'Server javob bermadi (timeout)' : err.message;
+        Swal.fire('Xatolik', 'Sozlamalarni yuklashda xatolik: ' + msg, 'error');
+    })
+    .finally(function() {
+        loader.style.display = 'none';
+    });
+}
+
+function saveSettings() {
+    var btn = document.getElementById('btnSaveSettings');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Saqlanmoqda...';
+
+    var settings = {
+        currency: document.getElementById('currency').value,
+        language: document.getElementById('language').value,
+        date_format: document.getElementById('date_format').value,
+        clinic_name: document.getElementById('clinic_name').value,
+        clinic_phone: document.getElementById('clinic_phone').value,
+        clinic_address: document.getElementById('clinic_address').value,
+        working_hours: document.getElementById('working_hours').value,
+        dark_mode: document.getElementById('dark_mode').checked,
+        receipt_design: document.getElementById('receipt_design').value,
+        printer_name: document.getElementById('printer_name').value,
+        smtp_server: document.getElementById('smtp_server').value,
+        smtp_port: document.getElementById('smtp_port').value,
+        smtp_username: document.getElementById('smtp_username').value,
+        sms_provider: document.getElementById('sms_provider').value,
+        telegram_bot_token: document.getElementById('telegram_bot_token').value,
+        backup_time: document.getElementById('backup_time').value
+    };
+
+    var smtpPassword = document.getElementById('smtp_password').value;
+    if (smtpPassword && smtpPassword !== '***') {
+        settings.smtp_password = smtpPassword;
+    }
+
+    var smsApiKey = document.getElementById('sms_api_key').value;
+    if (smsApiKey && smsApiKey !== '***') {
+        settings.sms_api_key = smsApiKey;
+    }
+
+    var branding = {
+        clinic_name: document.getElementById('branding_clinic_name').value,
+        phone: document.getElementById('branding_phone').value,
+        telegram: document.getElementById('branding_telegram').value,
+        instagram: document.getElementById('branding_instagram').value,
+        facebook: document.getElementById('branding_facebook').value,
+        address: document.getElementById('branding_address').value,
+        working_hours: document.getElementById('branding_working_hours').value,
+        footer_text: document.getElementById('branding_footer_text').value
+    };
+
+    var controller2 = new AbortController();
+    var timeoutId2 = setTimeout(function() { controller2.abort(); }, 15000);
+
+    fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+        },
+        body: JSON.stringify({ settings: settings, branding: branding }),
+        signal: controller2.signal
+    })
+    .then(function(res) {
+        if (!res.ok) throw new Error('Saqlashda xatolik');
+        return res.json();
+    })
+    .then(function() {
+        localStorage.setItem('dark_mode', settings.dark_mode ? 'true' : 'false');
+        applyDarkMode();
+
+        if (logoRemoved) {
+            return fetch('/api/settings/logo', {
+                method: 'DELETE',
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            }).then(function() { return { msg: true }; });
+        } else if (currentLogoFile) {
+            var fd = new FormData();
+            fd.append('logo', currentLogoFile);
+            return fetch('/api/settings/logo', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': getCsrfToken() },
+                body: fd
+            }).then(function(r) { return r.json(); });
+        }
+        return { msg: true };
+    })
+    .then(function(result) {
+        if (result && result.error) {
+            Swal.fire('Xatolik', result.error, 'error');
+        } else {
+            Swal.fire('Saqlandi!', 'Sozlamalar saqlandi', 'success');
+        }
+        currentLogoFile = null;
+        logoRemoved = false;
+    })
+    .catch(function(err) {
+        clearTimeout(timeoutId2);
+        var msg2 = err.name === 'AbortError' ? 'Server javob bermadi (timeout)' : err.message;
+        Swal.fire('Xatolik', msg2, 'error');
+    })
+    .finally(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save me-1"></i>Saqlash';
+    });
+}
+
+function previewLogo(event) {
+    var file = event.target.files[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+        Swal.fire('Xatolik', 'Logo fayl hajmi 2 MB dan oshmasligi kerak', 'error');
+        event.target.value = '';
+        return;
+    }
+
+    currentLogoFile = file;
+    logoRemoved = false;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+        document.getElementById('logoPreview').src = e.target.result;
+        document.getElementById('logoPreviewWrapper').style.display = 'block';
+        document.getElementById('logoPlaceholder').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+function removeLogo() {
+    currentLogoFile = null;
+    logoRemoved = true;
+    document.getElementById('logoPreview').src = '';
+    document.getElementById('logoPreviewWrapper').style.display = 'none';
+    document.getElementById('logoPlaceholder').style.display = 'block';
+    document.getElementById('logoUpload').value = '';
+}
+
+function changePassword() {
+    var current = document.getElementById('current_password').value;
+    var newPass = document.getElementById('new_password').value;
+    var confirm = document.getElementById('confirm_password').value;
+
+    if (!current || !newPass || !confirm) {
+        Swal.fire('Diqqat', "Barcha maydonlarni to'ldiring", 'warning');
+        return;
+    }
+
+    if (newPass !== confirm) {
+        Swal.fire('Xatolik', 'Yangi parollar mos kelmaydi', 'error');
+        return;
+    }
+
+    if (newPass.length < 6) {
+        Swal.fire('Xatolik', "Yangi parol kamida 6 ta belgidan iborat bo'lishi kerak", 'error');
+        return;
+    }
+
+    Swal.fire({
+        title: "Parol o'zgartirilsinmi?",
+        text: "Parolni o'zgartirish uchun qayta kirish kerak bo'ladi",
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#198754',
+        cancelButtonColor: '#6c757d',
+        confirmButtonText: "Ha, o'zgartirish",
+        cancelButtonText: 'Bekor qilish'
+    }).then(function(result) {
+        if (result.isConfirmed) {
+            fetch('/api/change-password', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: JSON.stringify({
+                    current_password: current,
+                    new_password: newPass
+                })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.error) {
+                    Swal.fire('Xatolik', d.error, 'error');
+                } else {
+                    Swal.fire('Saqlandi!', d.message, 'success').then(function() {
+                        window.location.href = '/logout';
+                    });
+                }
+            })
+            .catch(function() {
+                Swal.fire('Xatolik', "Server bilan bog'lanishda xatolik", 'error');
+            });
+        }
+    });
+}
+</script>
+{% endblock %}
