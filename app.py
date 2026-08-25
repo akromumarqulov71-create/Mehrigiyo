@@ -6,4 +6,4 @@ if __name__ == "__main__":
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from django.core.management import execute_from_command_line
 
-    execute_from_command_line([sys.argv[0], "runserver", "0.0.0.0:5000"])
+    execute_from_command_line([sys.argv[0], "runserver", "0.0.0.0:5000", "--noreload"])
